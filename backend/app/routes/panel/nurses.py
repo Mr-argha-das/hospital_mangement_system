@@ -13,7 +13,11 @@ router = APIRouter()
 
 
 # ---------------------------------------------------------------- lists
-def _list_ctx(request: Request, rows, total, page, page_size, title: str, path: str) -> dict:
+def _list_ctx(
+    request: Request, rows, total, page, page_size, title: str, path: str,
+    create_path: str | None = None, create_label: str = "Add Staff",
+    care_role_options: list[str] | None = None,
+) -> dict:
     return {
         "title": title,
         "rows": rows,
@@ -23,6 +27,9 @@ def _list_ctx(request: Request, rows, total, page, page_size, title: str, path: 
         "path": path,
         "q": request.query_params.get("q", ""),
         "status": request.query_params.get("status", ""),
+        "create_path": create_path,
+        "create_label": create_label,
+        "care_role_options": care_role_options or [],
     }
 
 
@@ -44,11 +51,14 @@ def nurses_list(request: Request, user: User = Depends(module_guard)):
     q = request.query_params.get("q") or None
     status = request.query_params.get("status") or None
     rows, total = svc.list_nurses(q, status, page, page_size)
+    from app.models.nurse import CARE_ROLES
     from app.services.panel_render import render_panel
 
     return render_panel(
         request, "admin/nurses/list.html",
-        _list_ctx(request, rows, total, page, page_size, "Nurses", "/admin/nurses"),
+        _list_ctx(request, rows, total, page, page_size, "Nurses", "/admin/nurses",
+                  create_path="/admin/nurses/create", create_label="Add Nurse",
+                  care_role_options=CARE_ROLES),
         admin=user,
     )
 
@@ -109,9 +119,50 @@ def caretaker_list(request: Request, user: User = Depends(module_guard)):
     return render_panel(
         request, "admin/nurses/list.html",
         _list_ctx(request, rows, total, page, page_size,
-                  "Caretakers", "/admin/caretaker"),
+                  "Caretakers", "/admin/caretaker",
+                  create_path="/admin/caretaker/create", create_label="Add Caretaker",
+                  care_role_options=["CARETAKER", "BABY_CARETAKER"]),
         admin=user,
     )
+
+
+# ---------------------------------------------------------------- create
+@router.post("/nurses/create")
+def nurse_create(
+    request: Request,
+    name: str = Form(default=""),
+    phone: str = Form(default=""),
+    password: str = Form(default=""),
+    care_role: str = Form(default="NURSING"),
+    user: User = Depends(module_guard),
+):
+    from app.models.nurse import CARE_ROLES
+
+    svc.create_staff(
+        user, request,
+        {"name": name, "phone": phone, "password": password, "care_role": care_role},
+        module="nurses", allowed_care_roles=CARE_ROLES,
+        default_care_role="NURSING",
+    )
+    return _flash_redirect("/admin/nurses", "Nurse created")
+
+
+@router.post("/caretaker/create")
+def caretaker_create(
+    request: Request,
+    name: str = Form(default=""),
+    phone: str = Form(default=""),
+    password: str = Form(default=""),
+    care_role: str = Form(default="CARETAKER"),
+    user: User = Depends(module_guard),
+):
+    svc.create_staff(
+        user, request,
+        {"name": name, "phone": phone, "password": password, "care_role": care_role},
+        module="caretaker", allowed_care_roles=["CARETAKER", "BABY_CARETAKER"],
+        default_care_role="CARETAKER",
+    )
+    return _flash_redirect("/admin/caretaker", "Caretaker created")
 
 
 # ---------------------------------------------------------------- detail + actions
@@ -232,7 +283,7 @@ def nurse_document(
     Stored path uploads/ ke under hi serve hoti hai (traversal guard)."""
     value = svc.document_value(nurse_id, field, idx)
     if not value:
-        raise HTTPException(status_code=404, detail="Document nahi mila")
+        raise HTTPException(status_code=404, detail="Document not found")
     if value.startswith(("http://", "https://")):
         return RedirectResponse(value)  # browser khud fetch karega (SSRF nahi)
 
@@ -241,5 +292,5 @@ def nurse_document(
     uploads_root = (Path(__file__).resolve().parents[2] / "uploads").resolve()
     target = (uploads_root / value).resolve()
     if not str(target).startswith(str(uploads_root)) or not target.is_file():
-        raise HTTPException(status_code=404, detail="File uploads/ mein nahi mili")
+        raise HTTPException(status_code=404, detail="File not found in uploads/")
     return FileResponse(target)

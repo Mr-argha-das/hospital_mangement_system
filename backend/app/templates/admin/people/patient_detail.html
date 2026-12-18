@@ -31,7 +31,7 @@
     </form>
     <form method="post" action="/admin/patients/{{ owner.id }}/toggle" class="inline"
           style="margin-top:.8rem"
-          data-confirm="{{ 'Deactivate this patient? App login band ho jayega.' if owner.is_active else 'Activate this patient?' }}">
+          data-confirm="{{ 'Deactivate this patient? Their app login will be disabled.' if owner.is_active else 'Activate this patient?' }}">
       {{ csrf_input() }}
       <button class="btn {{ 'btn-danger' if owner.is_active else '' }}" type="submit">
         {{ "Deactivate" if owner.is_active else "Activate" }}

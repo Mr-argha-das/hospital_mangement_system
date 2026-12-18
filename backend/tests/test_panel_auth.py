@@ -56,7 +56,7 @@ def test_login_success_sets_httponly_cookie(client):
 def test_login_wrong_password_error(client):
     r = _login(client, password="wrong-pass")
     assert r.status_code == 401
-    assert "Galat phone" in r.text
+    assert "Invalid phone or password" in r.text
 
 
 def test_login_sixth_attempt_rate_limited(client):
@@ -73,7 +73,7 @@ def test_non_admin_cannot_login(client, make_nurse):
     make_nurse()  # phone 9999999999, role NURSE
     r = _login(client, phone="9999999999", password="Nurse@1234")
     assert r.status_code == 403
-    assert "sirf admin" in r.text
+    assert "for administrators only" in r.text
 
 
 def test_nurse_cookie_rejected_even_with_valid_jwt(client, make_nurse, api_login):

@@ -57,10 +57,10 @@ def login_submit(
     try:
         check_login_rate(request, raw_phone)  # 5/10min -> 429
     except HTTPException:
-        # browser ko styled page dobara dikhao (form waisa hi)
+        # re-render the styled page for the browser (same form)
         return render_panel(
             request, "admin/login.html",
-            {"error": "Too many attempts — 10 minute baad try karein"},
+            {"error": "Too many attempts — try again in 10 minutes"},
             status_code=429,
         )
 
@@ -69,19 +69,19 @@ def login_submit(
         record_login_failure(request, raw_phone)
         return render_panel(
             request, "admin/login.html",
-            {"error": "Galat phone ya password"}, status_code=401,
+            {"error": "Invalid phone or password"}, status_code=401,
         )
     if user.role != Role.ADMIN:
         record_login_failure(request, raw_phone)
         return render_panel(
             request, "admin/login.html",
-            {"error": "Admin panel sirf admin ke liye"}, status_code=403,
+            {"error": "Admin panel is for administrators only"}, status_code=403,
         )
     if not user.is_active:
         record_login_failure(request, raw_phone)
         return render_panel(
             request, "admin/login.html",
-            {"error": "Account blocked hai"}, status_code=403,
+            {"error": "Account is blocked"}, status_code=403,
         )
 
     clear_login_failures(request, raw_phone)

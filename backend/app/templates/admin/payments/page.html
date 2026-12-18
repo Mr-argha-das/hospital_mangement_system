@@ -7,7 +7,7 @@
 
 <div class="card" style="padding:1rem; margin-bottom:1rem; max-width:460px;">
   <h2 style="margin-top:0">Joining fee setting</h2>
-  <p class="muted">Abhi: <b>₹{{ "%.2f"|format(joining_fee) }}</b> (server-side — client amount ignore hota hai)</p>
+  <p class="muted">Abhi: <b>₹{{ "%.2f"|format(joining_fee) }}</b> (server-side — the client amount is ignored)</p>
   <form method="post" action="/admin/payments/joining-fee" class="filter-bar" style="margin:0">
     {{ csrf_input() }}
     {{ form_field("amount_rupees", "New amount (₹)", type="number", required=true, placeholder="50") }}
@@ -47,7 +47,7 @@
       </tr>
       {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="7">Koi payment nahi mili.</td></tr>
+      <tr><td class="empty" colspan="7">No payments found.</td></tr>
       {% endif %}
     </tbody>
   </table>

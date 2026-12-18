@@ -71,7 +71,7 @@ def users_page(request: Request, user: User = Depends(module_guard)):
              "type": "password"},
             {"name": "admin_role_name", "label": "Role name",
              "placeholder": "e.g. HR Admin"},
-            {"name": "modules", "label": "Modules (khali = SUPER admin)",
+            {"name": "modules", "label": "Modules (empty = SUPER admin)",
              "type": "modules"},
         ],
         "values": {},

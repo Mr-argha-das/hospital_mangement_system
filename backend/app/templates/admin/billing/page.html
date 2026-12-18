@@ -68,7 +68,7 @@
           <div style="display:flex; gap:.4rem; flex-wrap:wrap">
             {% if r.status == "DRAFT" %}
             <form method="post" action="/admin/billing/{{ r.id }}/finalize" class="inline"
-                  data-confirm="Finalize this bill? Uske baad edit nahi hoga.">
+                  data-confirm="Finalize this bill? It cannot be edited afterwards.">
               {{ csrf_input() }}
               <button class="btn btn-sm" type="submit">Finalize</button>
             </form>
@@ -91,7 +91,7 @@
       </tr>
       {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="6">Koi bill nahi mila.</td></tr>
+      <tr><td class="empty" colspan="6">No bills found.</td></tr>
       {% endif %}
     </tbody>
   </table>

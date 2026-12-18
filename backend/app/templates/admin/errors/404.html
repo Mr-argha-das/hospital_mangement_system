@@ -3,8 +3,8 @@
 {% block content %}
 <div class="error-page">
   <div class="error-code">404</div>
-  <h1>Page Nahi Mili</h1>
-  <p class="muted">{{ detail or 'Ye page exist nahi karta.' }}</p>
-  <a class="btn btn-primary" href="/admin">Wapas Dashboard par</a>
+  <h1>Page Not Found</h1>
+  <p class="muted">{{ detail or 'This page does not exist.' }}</p>
+  <a class="btn btn-primary" href="/admin">Back to Dashboard</a>
 </div>
 {% endblock %}

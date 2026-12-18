@@ -87,7 +87,7 @@
       </tr>
       {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="7">Is month mein koi punch nahi.</td></tr>
+      <tr><td class="empty" colspan="7">No punches this month.</td></tr>
       {% endif %}
     </tbody>
   </table>
@@ -105,10 +105,10 @@
       <input name="reason" required minlength="3" placeholder="missed punch / wrong time ...">
     </label>
     <button class="btn btn-primary" type="submit">Apply Correction</button>
-    <small class="muted">method=MANUAL set hota hai + audit log banta hai.</small>
+    <small class="muted">Sets method=MANUAL and writes an audit log entry.</small>
   </form>
 </div>
 {% else %}
-<p class="muted">Nurse choose karke month dekhein.</p>
+<p class="muted">Select a nurse to view a month.</p>
 {% endif %}
 {% endblock %}

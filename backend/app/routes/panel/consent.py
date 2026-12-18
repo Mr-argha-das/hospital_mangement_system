@@ -47,7 +47,7 @@ def consent_page(request: Request, user: User = Depends(module_guard)):
                 "label": "Verify",
                 "url": f"/admin/consent/{r['id']}/verify",
                 "method": "POST",
-                "confirm": "Is consent ko verify karein?",
+                "confirm": "Verify this consent?",
             })
         if r["has_pdf"]:
             r["actions"].append({"label": "PDF", "url": f"/admin/consent/{r['id']}/pdf"})

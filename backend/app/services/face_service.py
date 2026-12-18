@@ -138,7 +138,7 @@ def delete_enroll(user: User) -> dict:
     if template is None:
         raise HTTPException(status_code=404, detail="Not enrolled")
     template.delete()
-    return {"detail": "Face enrollment removed — punch se pehle dobara enroll karein"}
+    return {"detail": "Face enrollment removed — re-enroll before the next punch"}
 
 
 # ---------------------------------------------------------------- punch rules

@@ -42,7 +42,7 @@ def sos_page(request: Request, user: User = Depends(module_guard)):
                 "label": "Acknowledge",
                 "url": f"/admin/sos/{r['id']}/acknowledge",
                 "method": "POST",
-                "confirm": "SOS acknowledge karein?",
+                "confirm": "Acknowledge this SOS?",
             })
         elif r["status"] == "ACKNOWLEDGED":
             r["actions"].append({
@@ -55,7 +55,7 @@ def sos_page(request: Request, user: User = Depends(module_guard)):
     form = None
     if resolve_id:
         form = {
-            "heading": "Resolve SOS (note zaruri hai)",
+            "heading": "Resolve SOS (note required)",
             "action": f"/admin/sos/{resolve_id}/resolve",
             "submit": "Resolve",
             "fields": [{"name": "note", "label": "Resolution note *",
@@ -98,7 +98,7 @@ async def sos_res(
     if not note.strip():
         # spec: resolve-with-note — blank par wapas form par bhejo
         resp = _redirect(f"/admin/sos?resolve_id={alert_id}",
-                         "Note zaruri hai", "error")
+                         "Note is required", "error")
         return resp
     svc.sos_resolve(user, request, alert_id, note)
     return _redirect("/admin/sos", "SOS resolved")

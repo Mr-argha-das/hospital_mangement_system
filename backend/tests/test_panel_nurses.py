@@ -320,3 +320,97 @@ def test_nurses_module_allowed_for_restricted_admin(client, make_user):
     sidebar = r.text.split("<aside", 1)[1].split("</aside>", 1)[0]
     assert "Nurses" in sidebar
     assert "Billing" not in sidebar
+
+
+# ---------------------------------------------------------------- create staff
+def test_create_nurse_from_panel(client):
+    """MANDATED: admin panel se nurse add — User+NurseProfile bante hain,
+    list mein dikhta hai, audit row likhi jaati hai."""
+    csrf = _auth(client)
+    r = client.post(
+        "/admin/nurses/create",
+        data={"_csrf": csrf, "name": "Panel Nurse", "phone": "9812345001",
+              "password": "Nurse@1234", "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 302, r.text
+    u = User.objects(phone="9812345001").first()
+    assert u is not None and u.role == Role.NURSE and u.is_active
+    p = NurseProfile.objects(user=u).first()
+    assert p is not None
+    assert p.verification_status == "APPROVED"      # admin-created = trusted
+    assert p.nurse_type == "NURSING"
+    audit = AdminAuditLog.objects(action="create", module="nurses").first()
+    assert audit is not None and str(u.id) in (audit.target_id or "")
+    page = client.get("/admin/nurses", params={"q": "9812345001"})
+    assert "9812345001" in page.text
+
+    # duplicate phone -> 409
+    r2 = client.post(
+        "/admin/nurses/create",
+        data={"_csrf": csrf, "name": "Dup", "phone": "9812345001",
+              "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert r2.status_code == 409, r2.text
+    assert User.objects(phone="9812345001").count() == 1
+
+    # bad phone -> 400
+    r3 = client.post(
+        "/admin/nurses/create",
+        data={"_csrf": csrf, "name": "Bad", "phone": "12345",
+              "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert r3.status_code == 400, r3.text
+
+
+def test_create_caretaker_appears_in_caretaker_list(client):
+    """Caretaker add (bina duty) -> caretaker list mein nurse_type se aata hai."""
+    csrf = _auth(client)
+    r = client.post(
+        "/admin/caretaker/create",
+        data={"_csrf": csrf, "name": "Care Taker", "phone": "9812345002",
+              "care_role": "CARETAKER"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 302, r.text
+    u = User.objects(phone="9812345002").first()
+    assert u is not None and u.role == Role.NURSE
+    p = NurseProfile.objects(user=u).first()
+    assert p.nurse_type == "CARETAKER"
+    assert p.verification_status == "APPROVED"
+    # password khali -> OTP login (password_hash None)
+    assert u.password_hash is None
+
+    page = client.get("/admin/caretaker", params={"q": "9812345002"})
+    assert "9812345002" in page.text
+    audit = AdminAuditLog.objects(action="create", module="caretaker").first()
+    assert audit is not None
+
+    # caretaker module ke bahar care_role -> 400
+    r2 = client.post(
+        "/admin/caretaker/create",
+        data={"_csrf": csrf, "name": "X", "phone": "9812345003",
+              "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert r2.status_code == 400, r2.text
+
+
+def test_create_staff_requires_module_permission(client, make_user):
+    """Restricted admin (billing only) -> nurse create 403."""
+    make_user(
+        Role.ADMIN, "9777777776", password="Restr@1234",
+        name="Billing Only 2", admin_permissions=["billing"],
+    )
+    assert _panel_login(client, "9777777776", "Restr@1234").status_code == 302
+    page = client.get("/admin/login")  # just to have a csrf source if needed
+    r = client.post(
+        "/admin/nurses/create",
+        data={"_csrf": _csrf_from(page.text), "name": "Nope",
+              "phone": "9812345004", "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    assert User.objects(phone="9812345004").count() == 0

@@ -102,21 +102,87 @@ def list_blocked(q: str | None, page: int, page_size: int):
 
 
 def list_caretaker(q: str | None, page: int, page_size: int):
-    """Caretakers = jinke paas ACTIVE duty ho care_role CARETAKER/BABY_CARETAKER."""
+    """Caretakers = ACTIVE duty (CARETAKER/BABY_CARETAKER) YA nurse_type par
+    caretaker role (admin se add kiye gaye — duty abhi nahi hai)."""
     duties = NurseDuty.objects(
         is_active=True, care_role__in=["CARETAKER", "BABY_CARETAKER"]
     )
-    nurse_ids = {d.nurse.id for d in duties}
-    base = NurseProfile.objects(user__in=list(nurse_ids))
+    nurse_ids = [d.nurse.id for d in duties]
+    cond = Q(nurse_type__in=["CARETAKER", "BABY_CARETAKER"])
+    if nurse_ids:
+        cond |= Q(user__in=nurse_ids)
+    base = NurseProfile.objects(cond)
     base = _with_q(base, q)
     return _paginate(base.order_by("-created_at"), page, page_size)
+
+
+# ---------------------------------------------------------------- create
+def create_staff(
+    admin: User,
+    request: Request,
+    form: dict,
+    *,
+    module: str,
+    allowed_care_roles: list[str],
+    default_care_role: str,
+) -> dict:
+    """Admin se naya staff: User(role=NURSE) + NurseProfile (self_signup jaisa).
+    Dup phone -> 409. Password optional (empty -> OTP login).
+    Care role existing NurseProfile.nurse_type field par store hota hai
+    (koi naya DB field nahi). Admin-created -> verification APPROVED
+    (self-signup approval queue ke liye nahi)."""
+    from mongoengine import NotUniqueError
+
+    from app.core.security import hash_password, normalize_phone
+
+    name = str(form.get("name") or "").strip()
+    phone = normalize_phone(str(form.get("phone") or ""))
+    password = str(form.get("password") or "")
+    care_role = str(form.get("care_role") or default_care_role).strip().upper()
+
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    if len(phone) != 10 or not phone.isdigit():
+        raise HTTPException(status_code=400, detail="Phone must be 10 digits")
+    if password and len(password) < 8:
+        raise HTTPException(status_code=400,
+                            detail="Password must be at least 8 characters")
+    if care_role not in allowed_care_roles:
+        raise HTTPException(status_code=400, detail="Invalid care role")
+    if User.objects(phone=phone).count() > 0:
+        raise HTTPException(status_code=409, detail="Phone already registered")
+
+    user = User(
+        role="NURSE",
+        phone=phone,
+        name=name,
+        password_hash=hash_password(password) if password else None,
+        is_active=True,
+    )
+    try:
+        user.save()
+    except NotUniqueError:
+        raise HTTPException(status_code=409, detail="Phone already registered")
+
+    NurseProfile(
+        user=user,
+        nurse_type=care_role,
+        verification_status="APPROVED",
+        created_by="ADMIN",
+    ).save()
+    log_audit(
+        request, admin, action="create", module=module,
+        target_id=str(user.id),
+        summary=f"Staff '{name}' ({phone}) care_role={care_role}",
+    )
+    return {"id": str(user.id), "phone": phone, "care_role": care_role}
 
 
 # ---------------------------------------------------------------- actions
 def approve(admin: User, request: Request, nurse_id: str, reason: str = "") -> dict:
     user, profile = get_nurse_or_404(nurse_id)
     if profile.verification_status == "APPROVED":
-        raise HTTPException(status_code=409, detail="Pehle se APPROVED")
+        raise HTTPException(status_code=409, detail="Already APPROVED")
     profile.verification_status = "APPROVED"
     profile.updated_at = utcnow()
     profile.save()
@@ -131,10 +197,10 @@ def approve(admin: User, request: Request, nurse_id: str, reason: str = "") -> d
 def reject(admin: User, request: Request, nurse_id: str, reason: str) -> dict:
     reason = (reason or "").strip()
     if len(reason) < 3:
-        raise HTTPException(status_code=400, detail="Rejection reason zaruri hai")
+        raise HTTPException(status_code=400, detail="Rejection reason is required")
     user, profile = get_nurse_or_404(nurse_id)
     if profile.verification_status == "REJECTED":
-        raise HTTPException(status_code=409, detail="Pehle se REJECTED")
+        raise HTTPException(status_code=409, detail="Already REJECTED")
     profile.verification_status = "REJECTED"
     profile.updated_at = utcnow()
     profile.save()
@@ -147,7 +213,7 @@ def reject(admin: User, request: Request, nurse_id: str, reason: str) -> dict:
 
 def verify_police(admin: User, request: Request, nurse_id: str, status: str) -> dict:
     if status not in ("VERIFIED", "PENDING"):
-        raise HTTPException(status_code=400, detail="Status VERIFIED/PENDING hona chahiye")
+        raise HTTPException(status_code=400, detail="Status must be VERIFIED or PENDING")
     user, profile = get_nurse_or_404(nurse_id)
     profile.police_verification_status = status
     profile.updated_at = utcnow()
@@ -176,7 +242,7 @@ def block(admin: User, request: Request, nurse_id: str) -> dict:
     """Soft-block: is_active=False + token_version bump (app token mar jata hai)."""
     user, _profile = get_nurse_or_404(nurse_id)
     if not user.is_active:
-        raise HTTPException(status_code=409, detail="Pehle se blocked")
+        raise HTTPException(status_code=409, detail="Already blocked")
     user.is_active = False
     user.bump_token_version()
     user.save()
@@ -190,7 +256,7 @@ def block(admin: User, request: Request, nurse_id: str) -> dict:
 def unblock(admin: User, request: Request, nurse_id: str) -> dict:
     user, _profile = get_nurse_or_404(nurse_id)
     if user.is_active:
-        raise HTTPException(status_code=409, detail="Pehle se active")
+        raise HTTPException(status_code=409, detail="Already active")
     user.is_active = True
     user.save()
     log_audit(
@@ -205,13 +271,13 @@ def reset_face(admin: User, request: Request, nurse_id: str) -> dict:
     user, _profile = get_nurse_or_404(nurse_id)
     template = NurseFaceTemplate.objects(nurse=user).first()
     if template is None:
-        raise HTTPException(status_code=404, detail="Koi face enrollment nahi hai")
+        raise HTTPException(status_code=404, detail="No face enrollment found")
     template.delete()
     log_audit(
         request, admin, action="face_reset", module="nurses",
         target_id=str(user.id), summary=f"{user.phone} face template deleted",
     )
-    return {"detail": "Face enrollment reset — nurse dobara enroll karegi"}
+    return {"detail": "Face enrollment reset — the nurse must re-enroll"}
 
 
 def assign_duty(
@@ -224,7 +290,7 @@ def assign_duty(
 
     patient_id = str(form.get("patient_id") or "").strip()
     if not patient_id:
-        raise HTTPException(status_code=400, detail="Patient choose karein")
+        raise HTTPException(status_code=400, detail="Select a patient")
     from bson import ObjectId
     from bson.errors import InvalidId
 
@@ -250,7 +316,7 @@ def assign_duty(
     except (TypeError, ValueError):
         price_rupees = 0
     if price_rupees <= 0:
-        raise HTTPException(status_code=400, detail="Price per day > 0 hona chahiye")
+        raise HTTPException(status_code=400, detail="Price per day must be greater than 0")
     price_paise = int(round(price_rupees * 100))  # ₹ -> integer PAISE
 
     try:

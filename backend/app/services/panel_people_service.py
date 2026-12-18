@@ -33,14 +33,14 @@ def _page_args(page: int, page_size: int) -> tuple[int, int]:
 def _phone(form: dict) -> str:
     phone = normalize_phone(str(form.get("phone") or ""))
     if not re.fullmatch(r"\d{10}", phone):
-        raise HTTPException(status_code=400, detail="10-digit phone chahiye")
+        raise HTTPException(status_code=400, detail="10-digit phone required")
     return phone
 
 
 def _required(form: dict, field: str) -> str:
     value = str(form.get(field) or "").strip()
     if not value:
-        raise HTTPException(status_code=400, detail=f"{field} zaruri hai")
+        raise HTTPException(status_code=400, detail=f"{field} is required")
     return value
 
 
@@ -163,12 +163,12 @@ def assign_doctor(admin: User, request: Request, patient_id: str, form: dict) ->
     doctor_id = str(form.get("doctor_id") or "").strip()
     doctor = _user_or_404(doctor_id, Role.DOCTOR) if doctor_id else None
     if doctor is None:
-        raise HTTPException(status_code=400, detail="Doctor choose karein")
+        raise HTTPException(status_code=400, detail="Select a doctor")
     existing = DoctorVisit.objects(
         doctor=doctor, patient=profile, status="ACTIVE"
     ).first()
     if existing is not None:
-        raise HTTPException(status_code=409, detail="Doctor pehle se assigned hai")
+        raise HTTPException(status_code=409, detail="Doctor is already assigned")
     visit = DoctorVisit(doctor=doctor, patient=profile, status="ACTIVE").save()
     log_audit(request, admin, action="assign_doctor", module="patients",
               target_id=str(profile.id),
@@ -374,7 +374,7 @@ def approve_relative_access(
 
     granted = [k for k in RELATIVE_PERMISSIONS if form.get(k)]
     if not granted:
-        raise HTTPException(status_code=400, detail="Kam se kam 1 permission select karein")
+        raise HTTPException(status_code=400, detail="Select at least 1 permission")
 
     access.permissions = granted
     access.status = "APPROVED"

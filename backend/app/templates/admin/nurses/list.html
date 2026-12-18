@@ -1,12 +1,35 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination, filter_bar %}
+{% from "admin/_macros.html" import table, pagination, filter_bar, form_field, csrf_input %}
 {% block title %}{{ title }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }} <span class="muted">({{ total }})</span></h1>
 
+{% if create_path %}
+<details class="card" style="margin-bottom:1rem">
+  <summary>{{ create_label }}</summary>
+  <form method="post" action="{{ create_path }}">
+    {{ csrf_input() }}
+    <div style="display:flex; gap:.8rem; flex-wrap:wrap; align-items:flex-start;">
+      {{ form_field("name", "Name", required=true, placeholder="Full name") }}
+      {{ form_field("phone", "Phone", required=true, placeholder="10-digit phone") }}
+      {{ form_field("password", "Password", type="password", placeholder="min 8 chars (optional)") }}
+      <label class="field"><span>Care role</span>
+        <select name="care_role">
+          {% for r in care_role_options %}
+          <option value="{{ r }}">{{ r.replace('_', ' ').title() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <button class="btn btn-primary" type="submit">{{ create_label }}</button>
+    <small class="muted">Empty password = staff logs in with OTP.</small>
+  </form>
+</details>
+{% endif %}
+
 {% set fields = [
-  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone ya name"},
+  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone or name"},
   {"name": "status", "label": "Status", "type": "select", "value": status,
    "options": ["PENDING", "APPROVED", "REJECTED"]}
 ] %}
@@ -35,7 +58,7 @@
       </tr>
       {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="7">Koi nurse nahi mili.</td></tr>
+      <tr><td class="empty" colspan="7">No nurses found.</td></tr>
       {% endif %}
     </tbody>
   </table>

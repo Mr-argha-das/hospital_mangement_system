@@ -89,7 +89,7 @@ async def salary_mark_paid(
     form = dict(await request.form())
     mode = str(form.get("mode") or "").strip()
     if not mode:
-        raise HTTPException(status_code=400, detail="Payment mode zaruri hai")
+        raise HTTPException(status_code=400, detail="Payment mode is required")
     reference = str(form.get("reference") or "").strip() or None
     row = _salary_or_404(salary_id)
     row = salary_service.mark_paid(row, mode[:20], reference)

@@ -3,6 +3,7 @@
 RULE (test se cover): `module_for_path` har registered /admin route ke liye
 module deta hai — unmapped route = test fail.
 """
+from app.core.config import settings
 from app.core.permissions import ADMIN_MODULES, has_permission, is_super_admin
 from app.models.user import User
 
@@ -57,16 +58,61 @@ def module_for_path(path: str) -> str | None:
 
 
 # ---------------------------------------------------------------- menu
-# Sidebar sections — sirf show_in_menu wale + allowed modules dikhte hain
+# Sidebar sections — spec: Overview, People, Operations, Care, System.
+# sirf show_in_menu wale + allowed (+ visible) modules dikhte hain
 MENU_SECTIONS: list[tuple[str, list[str]]] = [
-    ("Main", ["dashboard"]),
+    ("Overview", ["dashboard"]),
     ("People", ["nurses", "caretaker", "self_registered", "blocked_nurses",
                 "doctors", "patients", "relatives", "staff"]),
-    ("Operations", ["attendance", "visits", "sos", "complaints", "consent",
-                    "salary", "billing", "payments", "notifications"]),
-    ("Masters", ["hospital", "about", "equipment", "medicine", "leads",
-                 "users", "settings", "exports"]),
+    ("Operations", ["attendance", "visits", "sos", "complaints", "salary",
+                    "notifications", "exports", "leads"]),
+    ("Care", ["consent", "medicine", "equipment"]),
+    ("System", ["hospital", "about", "users", "settings",
+                "billing", "payments"]),
 ]
+
+# Feature flags ke piche chhupne wale modules (code intact, sirf UI hidden)
+FLAGGED_MODULES: dict[str, str] = {
+    "billing": "ADMIN_SHOW_BILLING",
+    "payments": "ADMIN_SHOW_PAYMENTS",
+}
+
+
+def module_visible(module: str) -> bool:
+    """Flag off -> module sidebar/redirect dono se gayab (404 bhi guard karega)."""
+    flag = FLAGGED_MODULES.get(module)
+    return flag is None or bool(getattr(settings, flag, False))
+
+
+# Sidebar ke liye Lucide icon names (sprite: components/_sprite.html)
+MODULE_ICONS: dict[str, str] = {
+    "dashboard": "layout-dashboard",
+    "users": "shield-check",
+    "billing": "receipt",
+    "settings": "settings",
+    "hospital": "building-2",
+    "about": "info",
+    "nurses": "users",
+    "caretaker": "heart-handshake",
+    "self_registered": "user-plus",
+    "blocked_nurses": "user-x",
+    "payments": "credit-card",
+    "equipment": "package",
+    "doctors": "stethoscope",
+    "patients": "bed",
+    "visits": "calendar-range",
+    "attendance": "calendar-check",
+    "salary": "banknote",
+    "consent": "file-check",
+    "relatives": "users-round",
+    "staff": "briefcase",
+    "leads": "target",
+    "medicine": "pill",
+    "sos": "siren",
+    "complaints": "message-square",
+    "notifications": "bell",
+    "exports": "download",
+}
 
 MODULE_LABELS: dict[str, str] = {
     "dashboard": "Dashboard",
@@ -105,15 +151,20 @@ MODULE_PATHS["blocked_nurses"] = "/admin/blocked-nurses"
 
 
 def menu_for(user: User | None) -> list[tuple[str, list[dict]]]:
-    """[(section, [{key,label,path}])] — sirf allowed + show_in_menu."""
+    """[(section, [{key,label,path,icon}])] — sirf allowed + visible items."""
     if user is None or user.role != "ADMIN":
         return []
     out: list[tuple[str, list[dict]]] = []
     for section, keys in MENU_SECTIONS:
         items = [
-            {"key": k, "label": MODULE_LABELS[k], "path": MODULE_PATHS[k]}
+            {
+                "key": k,
+                "label": MODULE_LABELS[k],
+                "path": MODULE_PATHS[k],
+                "icon": MODULE_ICONS.get(k, "circle-check"),
+            }
             for k in keys
-            if has_permission(user, k)
+            if has_permission(user, k) and module_visible(k)
         ]
         if items:
             out.append((section, items))
@@ -121,11 +172,12 @@ def menu_for(user: User | None) -> list[tuple[str, list[dict]]]:
 
 
 def first_allowed_admin_path(user: User) -> str | None:
-    """Restricted admin ka pehla allowed page (dashboard nahi mila to)."""
+    """Restricted admin ka pehla allowed page (dashboard nahi mila to).
+    Flag-hidden modules bhi skip — warna login 404 par redirect karega."""
     if is_super_admin(user):
         return "/admin"
     for _section, keys in MENU_SECTIONS:
         for k in keys:
-            if has_permission(user, k):
+            if has_permission(user, k) and module_visible(k):
                 return MODULE_PATHS[k]
-    return None  # koi module hi nahi — 403 page
+    return None  # koi visible module hi nahi — 403 page

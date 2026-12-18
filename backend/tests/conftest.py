@@ -26,6 +26,11 @@ os.environ["FACE_ENGINE"] = "mock"
 os.environ["RAZORPAY_KEY_ID"] = "rzp_test_dummykey"
 os.environ["RAZORPAY_KEY_SECRET"] = "test_secret_123456"
 os.environ["JOINING_FEE_AMOUNT_PAISE"] = "5000"
+# Module visibility flags — tests mein TRUE taaki billing/payments pages
+# (aur unke tests) covered rahein; flag-OFF behaviour naye feature-flag tests
+# monkeypatch se verify karte hain.
+os.environ["ADMIN_SHOW_BILLING"] = "true"
+os.environ["ADMIN_SHOW_PAYMENTS"] = "true"
 
 import mongomock
 import pytest

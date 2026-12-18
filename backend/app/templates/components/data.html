@@ -1,0 +1,100 @@
+{# data.html — data_table (sticky, sortable, bulk-select, density) + filter_bar.
+   rows: list of list (cell HTML autoescape hota hai — pehle se build karo).
+   columns: optional list of {label, sortable, align} — defaults headers se. #}
+
+{% macro data_table(headers, rows, row_actions_header='', selectable=false, sortable=false,
+                    col_vis=false, density_toggle=false, empty_message='No records found.',
+                    base_path='', page=1, page_size=25, total=0, row_hrefs=None) %}
+<div class="table-wrap" data-table>
+  {% if selectable %}
+  <div class="bulk-bar" data-bulk-bar>
+    <span data-bulk-count>0</span> selected
+    <button class="btn btn-ghost btn-sm" type="button" data-bulk-clear>Clear</button>
+    <span class="grow"></span>
+    {{ caller() if caller else '' }}
+  </div>
+  {% endif %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        {% if selectable %}<th scope="col" class="col-check"><input type="checkbox" class="row-check" data-bulk-all aria-label="Select all rows"></th>{% endif %}
+        {% for h in headers %}
+        <th scope="col"{% if sortable %} class="sortable" data-sort-col="{{ loop.index0 }}" tabindex="0" aria-sort="none"{% endif %}>
+          {{ h }}{% if sortable %}<span class="sort-ind" aria-hidden="true">↕</span>{% endif %}
+        </th>
+        {% endfor %}
+        {% if row_actions_header %}<th scope="col" class="row-actions">{{ row_actions_header }}</th>{% endif %}
+        {% if col_vis %}
+        <th scope="col" class="row-actions">
+          <details class="col-vis" data-col-vis>
+            <summary class="icon-btn" aria-label="Toggle columns" title="Columns"><svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg></summary>
+            <div class="col-vis-menu">
+              {% for h in headers %}
+              <label class="check-item"><input type="checkbox" checked data-col-toggle="{{ loop.index0 }}">{{ h }}</label>
+              {% endfor %}
+            </div>
+          </details>
+        </th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% if rows %}
+      {% for row in rows %}
+      <tr{% if row_hrefs and row_hrefs[loop.index0] %} data-href="{{ row_hrefs[loop.index0] }}"{% endif %}>
+        {% if selectable %}<td><input type="checkbox" class="row-check" data-bulk-row aria-label="Select row"></td>{% endif %}
+        {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+        {% if row_actions_header %}<td class="row-actions"></td>{% endif %}
+        {% if col_vis %}<td class="row-actions"></td>{% endif %}
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="{{ headers | length + (1 if selectable else 0) + (1 if row_actions_header else 0) + (1 if col_vis else 0) }}">{{ empty_message }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  {% if density_toggle %}
+  <div class="table-toolbar">
+    <button class="btn btn-ghost btn-sm" type="button" data-density-toggle>
+      <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg> Density
+    </button>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# filter_bar — GET form. fields: [{label, name, type, options, value, placeholder}]
+   active_chips: [{label, url}] + clear_url (Clear all). #}
+{% macro filter_bar(action, fields, active_chips=None, clear_url='') %}
+<form class="filter-bar" method="get" action="{{ action }}">
+  {% for f in fields %}
+  <label class="field{% if f.type == 'search' or f.name == 'q' %} search-field{% endif %}">
+    <span>{{ f.label }}</span>
+    {% if f.type == 'select' %}
+    <select name="{{ f.name }}">
+      <option value="">{{ f.placeholder or 'All' }}</option>
+      {% for opt in f.options %}
+      <option value="{{ opt }}" {% if f.value == opt %}selected{% endif %}>{{ opt }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
+    <input type="{{ f.type or 'text' }}" name="{{ f.name }}" value="{{ f.value or '' }}" placeholder="{{ f.placeholder or '' }}">
+    {% endif %}
+  </label>
+  {% endfor %}
+  <button class="btn btn-secondary" type="submit">
+    <svg class="icon" aria-hidden="true"><use href="#i-filter"></use></svg> Filter
+  </button>
+  <a class="btn btn-ghost" href="{{ action }}">Reset</a>
+</form>
+{% if active_chips %}
+<div class="filter-chips">
+  {% for c in active_chips %}
+  <a class="chip" href="{{ c.url }}">{{ c.label }}
+    <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+  </a>
+  {% endfor %}
+  {% if clear_url %}<a class="clear-all" href="{{ clear_url }}">Clear all</a>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}

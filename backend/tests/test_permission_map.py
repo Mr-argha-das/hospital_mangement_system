@@ -46,6 +46,27 @@ def test_longest_prefix_wins():
     assert module_for_path("/api/anything") is None
 
 
+def test_flagged_modules_still_mapped_when_hidden(monkeypatch):
+    """Feature flags (billing/payments OFF) se route→module coverage
+    independent rehti hai — hidden = UI gayab, code intact."""
+    from app.core.config import settings
+    from app.services.permission_map import module_visible
+
+    monkeypatch.setattr(settings, "ADMIN_SHOW_BILLING", False)
+    monkeypatch.setattr(settings, "ADMIN_SHOW_PAYMENTS", False)
+    # mapping intact (test_every_admin_route... ka extension)
+    assert module_for_path("/admin/billing") == "billing"
+    assert module_for_path("/admin/payments") == "payments"
+    # visibility flag reflect karta hai
+    assert module_visible("billing") is False
+    assert module_visible("payments") is False
+    assert module_visible("nurses") is True
+    assert module_visible("salary") is True  # salary hamesha visible
+    # wapas ON
+    monkeypatch.setattr(settings, "ADMIN_SHOW_BILLING", True)
+    assert module_visible("billing") is True
+
+
 def test_first_allowed_paths(make_user):
     super_a = make_user(Role.ADMIN, "9333333333", password="S@123456", admin_permissions=[])
     assert first_allowed_admin_path(super_a) == "/admin"

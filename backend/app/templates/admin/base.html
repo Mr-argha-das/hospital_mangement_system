@@ -1,51 +1,145 @@
-{# Base layout — scrollable grouped sidebar + sticky topbar + flash + breadcrumbs.
-   Autoescape ON. Tests pin: <aside, nav-link, "Logout" — do not rename. #}
+{# Base layout — premium shell: 260px sidebar (rail-collapsible) + 64px topbar
+   + command palette + toasts. Autoescape ON.
+   Tests pin (DO NOT rename): <aside, nav-link, "Logout", flash->toast text. #}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}WeCare Admin{% endblock %}</title>
-  <link rel="stylesheet" href="/static/admin.css">
+  <script src="/static/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="app" data-palette-nav='{{ palette_nav | tojson }}'>
+{% include "components/_sprite.html" %}
 {% block shell %}
 <aside class="sidebar" aria-label="Main navigation">
-  <div class="brand">WeCare <span>HMS</span></div>
+  <div class="sidebar-head">
+    <a class="brand" href="/admin" aria-label="WeCare HMS — Dashboard">
+      <span class="brand-mark" aria-hidden="true">W</span>
+      <span class="brand-name">WeCare <small>HMS Admin</small></span>
+    </a>
+    <button class="icon-btn sidebar-collapse" type="button" data-rail-toggle
+            aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg class="icon" aria-hidden="true"><use href="#i-panel-left"></use></svg>
+    </button>
+  </div>
+
   <nav class="nav-scroll">
-  {% for section, items in menu %}
+    {% set cur = active_path.rstrip('/') %}
+    {% for section, items in menu %}
     <div class="nav-section">
       <div class="nav-title">{{ section }}</div>
       {% for item in items %}
-      <a class="nav-link{% if active_path == item.path or (item.path != '/admin' and active_path.startswith(item.path)) %} active{% endif %}"
-         href="{{ item.path }}">{{ item.label }}</a>
+      {% set is_active = cur == item.path or (item.path != '/admin' and cur.startswith(item.path)) %}
+      <a class="nav-link{% if is_active %} active{% endif %}"
+         href="{{ item.path }}" data-tip="{{ item.label }}"
+         {% if is_active %}aria-current="page"{% endif %}>
+        <svg class="icon" aria-hidden="true"><use href="#i-{{ item.icon }}"></use></svg>
+        <span class="nav-link-label">{{ item.label }}</span>
+      </a>
       {% endfor %}
     </div>
-  {% endfor %}
+    {% endfor %}
   </nav>
-</aside>
-<div class="page">
-  <header class="topbar">
-    <button class="menu-toggle" type="button" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu">☰</button>
-    <div class="crumbs">{% block breadcrumbs %}<a href="/admin">Home</a>{% endblock %}</div>
-    <div class="topbar-right">
-      <span class="who">{{ admin.name if admin and admin.name else (admin.phone if admin else '') }}</span>
-      <form method="post" action="/admin/logout" class="inline">
+
+  <div class="side-foot">
+    <div class="profile-menu" id="profile-menu" role="menu">
+      <a class="menu-item" href="/admin/settings" role="menuitem">
+        <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg> Profile &amp; settings
+      </a>
+      <button class="menu-item" type="button" data-theme-toggle role="menuitem">
+        <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg> Toggle theme
+      </button>
+      <div class="menu-sep"></div>
+      <form method="post" action="/admin/logout">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-        <button class="btn btn-ghost" type="submit">Logout</button>
+        <button class="menu-item danger" type="submit" role="menuitem">
+          <svg class="icon" aria-hidden="true"><use href="#i-log-out"></use></svg> Logout
+        </button>
       </form>
     </div>
+    <button class="profile-card" type="button" data-profile-menu aria-haspopup="menu"
+            aria-expanded="false" aria-controls="profile-menu">
+      <span class="avatar" aria-hidden="true">{{ ((admin.name if admin and admin.name else (admin.phone if admin else '?'))[:2]) }}</span>
+      <span class="profile-meta">
+        <span class="profile-name">{{ admin.name if admin and admin.name else (admin.phone if admin else '') }}</span>
+        <span class="profile-sub">{{ 'Super admin' if admin and not admin.admin_permissions else 'Administrator' }}</span>
+      </span>
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-up"></use></svg>
+    </button>
+  </div>
+</aside>
+
+<div class="drawer-scrim" data-nav-close></div>
+
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-toggle" type="button" data-nav-toggle aria-label="Open menu">
+      <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+    </button>
+    <div class="topbar-title">
+      <h1>{{ page_title }}</h1>
+      <nav class="crumbs" aria-label="Breadcrumb">{% block breadcrumbs %}<a href="/admin">Home</a>{% endblock %}</nav>
+    </div>
+    <div class="topbar-right">
+      <button class="search-trigger" type="button" data-palette-open aria-label="Search (Ctrl+K)">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <span class="search-label">Search nurses, patients…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <a class="icon-btn bell" href="/admin/notifications" aria-label="Notifications">
+        <svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>
+        {% if unread_notifications %}<span class="bell-count">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme">
+        <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+      </button>
+      <span class="avatar sm" aria-hidden="true" title="{{ admin.name if admin and admin.name else (admin.phone if admin else '') }}">{{ ((admin.name if admin and admin.name else (admin.phone if admin else '?'))[:2]) }}</span>
+    </div>
   </header>
+
   {% if flash %}
-  <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}<button class="flash-x" type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>
+  <div class="toast-region" role="status" aria-live="polite">
+    <div class="toast {{ 'warning' if flash.category == 'warn' else flash.category }}" role="status">
+      <svg class="icon toast-icon" aria-hidden="true"><use href="#i-{% if flash.category == 'success' %}circle-check{% elif flash.category in ('error', 'warn') %}triangle-alert{% else %}info{% endif %}"></use></svg>
+      <span>{{ flash.message }}</span>
+      <button class="toast-close" type="button" data-toast-dismiss aria-label="Dismiss">&times;</button>
+    </div>
+  </div>
   {% endif %}
+
   <main class="content">
     {% block content %}{% endblock %}
   </main>
 </div>
+
+<!-- Command palette (Ctrl+K or /) -->
+<div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="palette-scrim" data-palette-close></div>
+  <div class="palette-panel">
+    <div class="palette-input-row">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input class="palette-input" id="palette-input" type="text" placeholder="Search nurses, patients, doctors…"
+             autocomplete="off" spellcheck="false" aria-label="Search">
+      <span class="palette-esc">Esc</span>
+    </div>
+    <div class="palette-results" id="palette-results"></div>
+    <div class="palette-foot">
+      <span>↑↓ navigate</span><span>↵ open</span><span>Esc close</span>
+    </div>
+  </div>
+</div>
 {% endblock %}
+
 <script src="/static/admin.js"></script>
+<script src="/static/js/components.js" defer></script>
+<script src="/static/js/palette.js" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

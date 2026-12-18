@@ -1,0 +1,107 @@
+{# ui.html — page_header, badge, button, icon_button, avatar, empty_state,
+   skeleton, tabs, timeline, breadcrumbs. Pure presentation, no DB access. #}
+
+{% macro page_header(title, description='', action_url='', action_label='', action_icon='') %}
+<div class="page-header">
+  <div>
+    <h2>{{ title }}</h2>
+    {% if description %}<p class="page-desc">{{ description }}</p>{% endif %}
+  </div>
+  {% if action_url %}
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{{ action_url }}">
+      {% if action_icon %}
+      <svg class="icon" aria-hidden="true"><use href="#i-{{ action_icon }}"></use></svg>
+      {% endif %}{{ action_label }}
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro badge(text, tone='neutral', no_dot=false) %}
+<span class="badge badge-{{ tone }}{% if no_dot %} no-dot{% endif %}">{{ text }}</span>
+{% endmacro %}
+
+{% macro button(label, href='', variant='secondary', size='', icon='', type='submit', name='', value='', disabled=false, block=false) %}
+{% set classes = 'btn btn-' + variant ~ (' btn-' + size if size else '') ~ (' btn-block' if block else '') %}
+{% if href %}
+<a class="{{ classes }}" href="{{ href }}"{% if disabled %} aria-disabled="true"{% endif %}>
+  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{{ ' ' }}{% endif %}{{ label }}
+</a>
+{% else %}
+<button class="{{ classes }}" type="{{ type }}"{% if name %} name="{{ name }}"{% endif %}{% if value %} value="{{ value }}"{% endif %}{% if disabled %} disabled{% endif %}>
+  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{{ ' ' }}{% endif %}{{ label }}
+</button>
+{% endif %}
+{% endmacro %}
+
+{% macro icon_button(icon, label, href='', variant='', attrs='') %}
+{% set classes = 'icon-btn' ~ (' ' + variant if variant else '') %}
+{% if href %}
+<a class="{{ classes }}" href="{{ href }}" aria-label="{{ label }}" title="{{ label }}" {{ attrs | safe }}>
+  <svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>
+</a>
+{% else %}
+<button class="{{ classes }}" type="button" aria-label="{{ label }}" title="{{ label }}" {{ attrs | safe }}>
+  <svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>
+</button>
+{% endif %}
+{% endmacro %}
+
+{% macro avatar(name='', size='') %}
+{% set initials = ((name or '?')[:2]) %}
+<span class="avatar{% if size %} {{ size }}{% endif %}" aria-hidden="true">{{ initials }}</span>
+{% endmacro %}
+
+{% macro empty_state(title, message='', icon='inbox', action_url='', action_label='', compact=false) %}
+<div class="empty{% if compact %} compact{% endif %}">
+  <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg></div>
+  <h3>{{ title }}</h3>
+  {% if message %}<p>{{ message }}</p>{% endif %}
+  {% if action_url %}<a class="btn btn-primary" href="{{ action_url }}">{{ action_label or 'Get started' }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro skeleton(lines=3) %}
+<div class="skeleton skeleton-line w70"></div>
+{% for _ in range(lines - 1) %}<div class="skeleton skeleton-line w40"></div>{% endfor %}
+{% endmacro %}
+
+{% macro skeleton_block() %}
+<div class="skeleton skeleton-block"></div>
+{% endmacro %}
+
+{# items: [{label, href, active}] #}
+{% macro tabs(items) %}
+<nav class="tabs" aria-label="Tabs">
+  {% for t in items %}
+  <a class="tab{% if t.active %} active{% endif %}" href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# items: [{icon, html, time}] #}
+{% macro timeline(items) %}
+<ul class="timeline">
+  {% for it in items %}
+  <li>
+    <span class="avatar sm neutral" aria-hidden="true">
+      <svg class="icon" aria-hidden="true"><use href="#i-{{ it.icon or 'activity' }}"></use></svg>
+    </span>
+    <span class="tl-body">{{ it.html }}{% if it.time %}<br><span class="tl-time">{{ it.time }}</span>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{# crumbs: [{label, href}] — last = current #}
+{% macro breadcrumbs(crumbs) %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/admin">Home</a>
+  {% for c in crumbs %}
+  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  {% if c.href and not loop.last %}<a href="{{ c.href }}">{{ c.label }}</a>{% else %}<span>{{ c.label }}</span>{% endif %}
+  {% endfor %}
+</nav>
+{% endmacro %}

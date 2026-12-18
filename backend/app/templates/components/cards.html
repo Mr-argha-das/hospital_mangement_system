@@ -1,0 +1,59 @@
+{# cards.html — card (caller-based), stat_card (KPI), section helpers. #}
+
+{# Usage: {% call card(title='Recent activity', subtitle='Last 10 events') %}...{% endcall %}
+   title='' -> sirf wrapper (plain card). actions: right-side HTML string (trusted). #}
+{% macro card(title='', subtitle='', pad=true, foot='', actions='', attrs='') %}
+<div class="card{% if not pad %} pad-0{% endif %}" {{ attrs | safe }}>
+  {% if title %}
+  <div class="card-head">
+    <div>
+      <div class="card-title">{{ title }}</div>
+      {% if subtitle %}<div class="card-sub">{{ subtitle }}</div>{% endif %}
+    </div>
+    {% if actions %}<div class="row">{{ actions | safe }}</div>{% endif %}
+  </div>
+  {% endif %}
+  {{ caller() }}
+  {% if foot %}<div class="card-foot">{{ foot }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# KPI stat card. delta: {dir: up|down|flat, text: '+3', bad: bool} | none.
+   bad=True -> up = red (SOS jaise "bad when rising" metrics).
+   spark: list of ints (mini polyline) | none. href: deep link | ''. #}
+{% macro stat_card(label, value, unit='', icon='activity', href='', tone='', delta=None, spark=None, foot='', chip='') %}
+{% set tag = 'a' if href else 'div' %}
+<{{ tag }} class="stat-card"{% if href %} href="{{ href }}"{% endif %}>
+  <div class="stat-top">
+    <span class="stat-label">{{ label }}</span>
+    <span class="stat-chip{% if tone %} {{ tone }}{% endif %}" aria-hidden="true">
+      <svg class="icon"><use href="#i-{{ icon }}"></use></svg>
+    </span>
+  </div>
+  <div class="stat-body">
+    <div>
+      <span class="stat-num">{{ value }}{% if unit %} <span class="unit">{{ unit }}</span>{% endif %}</span>
+      {% if delta and delta.dir != 'flat' %}
+      <span class="stat-delta {{ delta.dir }}{% if delta.bad %} bad{% endif %}" title="{{ delta.text }}">
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-{{ 'up' if delta.dir == 'up' else 'down' }}"></use></svg>{{ delta.text }}
+      </span>
+      {% elif delta %}
+      <span class="stat-delta flat">{{ delta.text }}</span>
+      {% endif %}
+      {% if foot %}<div class="stat-foot">{{ foot }}</div>{% endif %}
+    </div>
+    {% if spark %}
+    <svg class="stat-spark" width="72" height="28" viewBox="0 0 72 28" aria-hidden="true">
+      {% set max = spark | max %}
+      {% set min = spark | min %}
+      {% set span = (max - min) or 1 %}
+      {% set n = spark | length %}
+      <polyline fill="none" stroke="var(--brand-500)" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round"
+        points="{% for v in spark %}{{ (loop.index0 * 72 / (n - 1 if n > 1 else 1)) | round(1) }},{{ (24 - (v - min) * 20 / span) | round(1) }} {% endfor %}" />
+    </svg>
+    {% endif %}
+  </div>
+  {% if chip %}<div class="stat-foot">{{ chip }}</div>{% endif %}
+</{{ tag }}>
+{% endmacro %}

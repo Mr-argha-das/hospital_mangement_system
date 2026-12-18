@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False
     ADMIN_SESSION_MAX_AGE: int = 86400  # 24h (spec)
 
+    # --- Module visibility flags (UI layer only; code intact) ---
+    # false = sidebar se gayab + direct URL 404 + dashboard money widgets gayab.
+    # true = wapas sab kuch. Salary hamesha visible (revenue metric nahi).
+    ADMIN_SHOW_BILLING: bool = False
+    ADMIN_SHOW_PAYMENTS: bool = False
+
     # --- CORS ---
     CORS_ORIGINS: str = "*"
 

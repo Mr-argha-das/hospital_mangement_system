@@ -1,37 +1,179 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination %}
+{% from "components/ui.html" import empty_state, badge %}
+{% from "components/cards.html" import card, stat_card %}
+{% from "components/forms.html" import csrf_input with context %}
 {% block title %}Dashboard — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Dashboard{% endblock %}
-{% block content %}
-<h1>Dashboard</h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Dashboard</span>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/css/pages/dashboard.css">
+{% endblock %}
 
-<div class="stat-grid">
-  <a class="stat-card" href="/admin/nurses">
-    <span class="stat-num">{{ counts.active_nurses }}</span>
-    <span class="stat-label">Active Nurses</span>
-  </a>
-  <a class="stat-card" href="/admin/nurses/pending">
-    <span class="stat-num">{{ counts.pending_approvals }}</span>
-    <span class="stat-label">Pending Approvals</span>
-  </a>
-  <a class="stat-card" href="/admin/patients">
-    <span class="stat-num">{{ counts.patients }}</span>
-    <span class="stat-label">Patients</span>
-  </a>
-  <a class="stat-card" href="/admin/attendance">
-    <span class="stat-num">{{ counts.attendance_today }}</span>
-    <span class="stat-label">Attendance Today</span>
-  </a>
-  <a class="stat-card" href="/admin/sos">
-    <span class="stat-num">{{ counts.open_sos }}</span>
-    <span class="stat-label">Open SOS</span>
-  </a>
-  <a class="stat-card" href="/admin/billing">
-    <span class="stat-num">{{ counts.unpaid_bills }}</span>
-    <span class="stat-label">Unpaid Bills</span>
-  </a>
+{% block content %}
+{# 1 — Greeting + date + range selector (drives KPIs + charts) #}
+<div class="greet-row">
+  <div>
+    <h2 class="greet">{{ greeting }}</h2>
+    <p class="muted">{{ today_label }}</p>
+  </div>
+  <div class="range-pills" role="group" aria-label="Date range">
+    <a class="range-pill{% if range.key == 'today' %} active{% endif %}" href="/admin/?range=today">Today</a>
+    <a class="range-pill{% if range.key == '7' %} active{% endif %}" href="/admin/?range=7">7 days</a>
+    <a class="range-pill{% if range.key == '30' %} active{% endif %}" href="/admin/?range=30">30 days</a>
+  </div>
 </div>
 
-<h2>Recent Events</h2>
-{{ table(['When', 'Admin', 'Action', 'Module', 'Summary'], event_rows) }}
+{# 2 — KPI cards (no money KPIs; billing flag-on par ek extra) #}
+<div class="stat-grid kpi-grid">
+  {% for k in kpis %}
+  {{ stat_card(k.label, k.value, unit=k.unit, icon=k.icon, href=k.href,
+               tone=k.tone, delta=k.delta, spark=k.spark, foot=k.foot) }}
+  {% endfor %}
+</div>
+
+{# 3 + 4 — Attendance trend + duty coverage #}
+<div class="dash-grid-2">
+  {% call card(title='Attendance trend',
+               subtitle='Present vs absent — ' ~ ('hourly punch-ins' if range.key == 'today' else 'last ' ~ range.days ~ ' days')) %}
+    {% set pres_sum = trend.present | sum %}
+    {% set abs_sum = trend.absent | sum if trend.absent else 0 %}
+    {% if pres_sum == 0 and abs_sum == 0 %}
+      {{ empty_state('No attendance data yet', 'Punch-ins will appear here once nurses start their shift.', icon='calendar-check', compact=true) }}
+    {% else %}
+    <div class="chart-box" data-chart-box>
+      <div class="skeleton skeleton-block" data-skeleton></div>
+      <canvas id="trend-chart" data-series='{{ trend | tojson }}' aria-label="Attendance trend chart" role="img"></canvas>
+    </div>
+    <div class="legend dash-legend">
+      <span><i class="lg-present"></i>Present</span>
+      {% if trend.kind == 'daily' %}<span><i class="lg-absent"></i>Absent (no punch)</span>{% endif %}
+    </div>
+    {% endif %}
+  {% endcall %}
+
+  {% call card(title='Duty coverage', subtitle='Active duties by shift') %}
+    {% if shifts['values'] | sum == 0 %}
+      {{ empty_state('No active duties', 'Assign a duty to a patient to see coverage here.', icon='calendar-check', compact=true) }}
+    {% else %}
+    <div class="chart-box chart-box-sm" data-chart-box>
+      <div class="skeleton skeleton-block" data-skeleton></div>
+      <canvas id="shift-chart" data-shifts='{{ shifts | tojson }}' aria-label="Duty coverage chart" role="img"></canvas>
+    </div>
+    <div class="legend shift-legend" id="shift-legend"></div>
+    {% endif %}
+  {% endcall %}
+</div>
+
+{# 5 — Live duty map (attendance module wale admins ke liye) #}
+{% if map_payload %}
+{% call card(title='Live duty map', subtitle=(map_payload.count ~ ' nurse' ~ ('s' if map_payload.count != 1 else '') ~ ' checked in'),
+             actions='<a class="btn btn-ghost btn-sm" href="/admin/attendance/live-map">View full map</a>') %}
+  {% if map_payload.count == 0 %}
+    {{ empty_state('No nurses checked in right now', 'Checked-in nurses will appear on the map with their last-seen time.', icon='map-pin', compact=true) }}
+  {% else %}
+  <div class="map-split">
+    <div class="map-frame">
+      <div id="dash-map" data-pins='{{ map_payload.pins | tojson }}' aria-label="Live duty map"></div>
+    </div>
+    <ul class="map-side">
+      {% for p in map_payload.pins %}
+      <li{% if p.stale %} class="stale"{% endif %}>
+        <span class="dot {% if p.stale %}dot-stale{% else %}dot-fresh{% endif %}" aria-hidden="true"></span>
+        <span class="grow">
+          <strong>{{ p.name }}</strong>
+          {% if p.ward %}<span class="muted xsmall"> · {{ p.ward }}</span>{% endif %}
+          <br><span class="xsmall muted">Last seen {{ p.last_seen }}</span>
+        </span>
+        {% if p.stale %}{{ badge('Stale', 'neutral', no_dot=true) }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+{% endcall %}
+{% endif %}
+
+{# 6 — Needs attention (open SOS sabse upar, har row inline action) #}
+{% call card(title='Needs attention', subtitle='Things waiting on you right now') %}
+  {% if attention.rows %}
+  <div class="attn-list">
+    {% for row in attention.rows %}
+    <div class="attn-row attn-{{ row.tone }}">
+      <span class="stat-chip {{ 'danger' if row.tone == 'danger' else ('warning' if row.tone == 'warning' else ('info' if row.tone == 'info' else 'neutral')) }}" aria-hidden="true">
+        <svg class="icon"><use href="#i-{{ row.icon }}"></use></svg>
+      </span>
+      <div class="grow">
+        <div class="attn-title">
+          {{ row.title }}
+          {% if row.count is defined and row.tone != 'danger' %}{{ badge(row.count, 'neutral') }}{% endif %}
+        </div>
+        <div class="attn-detail">{{ row.detail }}</div>
+        {% if row.sos_rows %}
+        <ul class="sos-mini">
+          {% for s in row.sos_rows %}
+          <li>
+            <span class="grow">
+              <strong>{{ s.who }}</strong>
+              {% if s.message %}<span class="muted"> — {{ s.message }}</span>{% endif %}
+              <br><span class="xsmall muted">{{ s.time }}</span>
+            </span>
+            <form method="post" action="{{ s.ack }}" class="inline">
+              {{ csrf_input() }}
+              <button class="btn btn-sm btn-secondary" type="submit">Acknowledge</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% if row.action_url %}
+      <a class="btn btn-sm btn-secondary attn-action" href="{{ row.action_url }}">{{ row.action_label }}</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    {{ empty_state('All clear', 'Nothing needs your attention right now.', icon='circle-check', compact=true) }}
+  {% endif %}
+{% endcall %}
+
+{# 7 + 8 — Recent activity + quick actions #}
+<div class="dash-grid-2 dash-grid-activity">
+  {% call card(title='Recent activity', subtitle='Latest admin actions') %}
+    {% if activity %}
+    <ul class="timeline">
+      {% for e in activity %}
+      <li>
+        <span class="avatar sm" aria-hidden="true">{{ e.initials }}</span>
+        <span class="tl-body">{{ e.text }}<br><span class="tl-time">{{ e.time }}</span></span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ empty_state('No activity yet', 'Admin actions will show up here.', icon='activity', compact=true) }}
+    {% endif %}
+  {% endcall %}
+
+  {% call card(title='Quick actions') %}
+    {% if quick_actions %}
+    <div class="quick-grid">
+      {% for a in quick_actions %}
+      <a class="quick-action" href="{{ a.url }}">
+        <span class="stat-chip" aria-hidden="true"><svg class="icon"><use href="#i-{{ a.icon }}"></use></svg></span>
+        <span>{{ a.label }}</span>
+        <svg class="icon qa-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+      {{ empty_state('No actions available', 'Modules you can access will show actions here.', icon='sparkles', compact=true) }}
+    {% endif %}
+  {% endcall %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/chartjs/chart.umd.js" defer></script>
+<script src="/static/vendor/leaflet/leaflet.js" defer></script>
+<script src="/static/js/dashboard.js" defer></script>
 {% endblock %}

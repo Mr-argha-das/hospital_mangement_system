@@ -1,0 +1,194 @@
+/* ==========================================================================
+   tokens.css — single source of truth for color, type, space, radius, shadow.
+   Light theme on :root, dark theme on [data-theme="dark"].
+   Never hard-code a hex outside this file.
+   ========================================================================== */
+
+/* ---- Inter (vendored, latin subset) ------------------------------------ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/static/fonts/inter-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/static/fonts/inter-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/static/fonts/inter-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+
+:root {
+  /* ---- Brand ---------------------------------------------------------- */
+  --brand-600: #176b5b;
+  --brand-500: #1f8a75;
+  --brand-400: #2fa48d;
+  --brand-100: #eaf6f2;
+  --brand-50: #f3faf8;
+
+  /* ---- Ink (text) ----------------------------------------------------- */
+  --ink-900: #16211d;
+  --ink-700: #35433e;
+  --ink-500: #5b6b65;
+  --ink-400: #869590;
+
+  /* ---- Lines & surfaces ---------------------------------------------- */
+  --line: #e5ece9;
+  --line-strong: #d3ded9;
+  --bg: #f6f8f7;
+  --surface: #ffffff;
+  --surface-2: #f3f6f5;
+  --surface-3: #ecf1ef;
+
+  /* ---- Accents / status ---------------------------------------------- */
+  --accent: #f2a65a;
+  --info: #2f6fde;
+  --success: #23815b;
+  --warning: #d98e04;
+  --danger: #d64545;
+
+  --success-bg: #e8f5ee;
+  --warning-bg: #fdf3e0;
+  --danger-bg: #fdecec;
+  --info-bg: #e9f1fd;
+  --accent-bg: #fdf1e3;
+  --neutral-bg: #eef2f1;
+
+  /* ---- On-accent / on-danger text ------------------------------------ */
+  --on-brand: #ffffff;
+  --on-danger: #ffffff;
+
+  /* ---- Sidebar / topbar ---------------------------------------------- */
+  --sidebar-bg: #ffffff;
+  --sidebar-line: var(--line);
+  --topbar-bg: rgba(246, 248, 247, 0.85);
+
+  /* ---- Radii ---------------------------------------------------------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* ---- Shadows -------------------------------------------------------- */
+  --shadow-sm: 0 1px 2px rgba(22, 33, 29, 0.06);
+  --shadow-md: 0 4px 16px rgba(22, 33, 29, 0.08);
+  --shadow-lg: 0 16px 40px rgba(22, 33, 29, 0.14);
+
+  /* ---- Type scale ----------------------------------------------------- */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* ---- Spacing (4px grid) --------------------------------------------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* ---- Layout --------------------------------------------------------- */
+  --sidebar-w: 260px;
+  --sidebar-rail-w: 72px;
+  --topbar-h: 64px;
+  --content-max: 1440px;
+
+  /* ---- Motion --------------------------------------------------------- */
+  --ease: cubic-bezier(0.25, 0.6, 0.3, 1);
+  --dur: 160ms;
+
+  /* ---- Chart palette (re-themed with the tokens) ---------------------- */
+  --chart-present: var(--brand-500);
+  --chart-absent: var(--ink-400);
+  --chart-grid: var(--line);
+  --chart-tick: var(--ink-500);
+}
+
+/* ==========================================================================
+   Dark theme — full checked palette (AA on --surface dark).
+   ========================================================================== */
+[data-theme="dark"] {
+  --brand-600: #4cc2a9;
+  --brand-500: #35ab92;
+  --brand-400: #57cfb8;
+  --brand-100: #17322b;
+  --brand-50: #12271f;
+
+  --ink-900: #e9efed;
+  --ink-700: #c3cfcb;
+  --ink-500: #97a5a0;
+  --ink-400: #6f7d78;
+
+  --line: #26302c;
+  --line-strong: #35403b;
+  --bg: #0f1513;
+  --surface: #161d1a;
+  --surface-2: #1c2522;
+  --surface-3: #232d29;
+
+  --success-bg: #10301f;
+  --warning-bg: #332505;
+  --danger-bg: #381515;
+  --info-bg: #12233f;
+  --accent-bg: #35230d;
+  --neutral-bg: #232d29;
+
+  --sidebar-bg: #121917;
+  --sidebar-line: var(--line);
+  --topbar-bg: rgba(15, 21, 19, 0.85);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  --success: #4ec98f;
+  --warning: #e8a93a;
+  --danger: #f07575;
+  --info: #6b9bf2;
+  --accent: #f2a65a;
+
+  --chart-grid: var(--line);
+}
+
+/* ==========================================================================
+   Legacy aliases — purane templates ki inline styles (var(--primary) etc.)
+   naye tokens par. New code ye NAHI use kare; sirf compatibility.
+   ========================================================================== */
+:root {
+  --primary: var(--brand-600);
+  --secondary: var(--ink-500);
+  --border: var(--line);
+  --light: var(--surface-2);
+  --warn: var(--warning);
+  --text: var(--ink-900);
+  --muted: var(--ink-500);
+  --radius: 12px;
+  --font: var(--font-sans);
+}

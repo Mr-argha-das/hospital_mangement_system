@@ -1,4 +1,5 @@
-{# Base layout — sidebar + topbar + flash + breadcrumbs. Autoescape ON. #}
+{# Base layout — scrollable grouped sidebar + sticky topbar + flash + breadcrumbs.
+   Autoescape ON. Tests pin: <aside, nav-link, "Logout" — do not rename. #}
 <!doctype html>
 <html lang="en">
 <head>
@@ -12,15 +13,17 @@
 {% block shell %}
 <aside class="sidebar" aria-label="Main navigation">
   <div class="brand">WeCare <span>HMS</span></div>
+  <nav class="nav-scroll">
   {% for section, items in menu %}
-  <div class="nav-section">
-    <div class="nav-title">{{ section }}</div>
-    {% for item in items %}
-    <a class="nav-link{% if active_path == item.path or (item.path != '/admin' and active_path.startswith(item.path)) %} active{% endif %}"
-       href="{{ item.path }}">{{ item.label }}</a>
-    {% endfor %}
-  </div>
+    <div class="nav-section">
+      <div class="nav-title">{{ section }}</div>
+      {% for item in items %}
+      <a class="nav-link{% if active_path == item.path or (item.path != '/admin' and active_path.startswith(item.path)) %} active{% endif %}"
+         href="{{ item.path }}">{{ item.label }}</a>
+      {% endfor %}
+    </div>
   {% endfor %}
+  </nav>
 </aside>
 <div class="page">
   <header class="topbar">
@@ -35,7 +38,7 @@
     </div>
   </header>
   {% if flash %}
-  <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}</div>
+  <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}<button class="flash-x" type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>
   {% endif %}
   <main class="content">
     {% block content %}{% endblock %}

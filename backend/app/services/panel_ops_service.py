@@ -119,7 +119,7 @@ def create_lead(admin: User, request: Request, form: dict):
 
     name = str(form.get("name") or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Name zaruri hai")
+        raise HTTPException(status_code=400, detail="Name is required")
     lead = Lead(
         name=name[:200],
         phone=str(form.get("phone") or "").strip()[:15],
@@ -199,7 +199,7 @@ def create_equipment(admin: User, request: Request, form: dict):
 
     name = str(form.get("name") or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Name zaruri hai")
+        raise HTTPException(status_code=400, detail="Name is required")
     e = Equipment(
         name=name[:200],
         category=str(form.get("category") or "").strip()[:80],
@@ -261,7 +261,7 @@ def list_medicines(q: str | None, page: int, page_size: int,
 def create_medicine(admin: User, request: Request, form: dict) -> Medicine:
     name = str(form.get("name") or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Name zaruri hai")
+        raise HTTPException(status_code=400, detail="Name is required")
     m = Medicine(
         name=name[:200],
         generic_name=str(form.get("generic_name") or "").strip()[:200],
@@ -309,7 +309,7 @@ def compose_broadcast(admin: User, request: Request, form: dict) -> dict:
     title = str(form.get("title") or "").strip()
     body = str(form.get("body") or "").strip()
     if not title or not body:
-        raise HTTPException(status_code=400, detail="Title + body zaruri hain")
+        raise HTTPException(status_code=400, detail="Title and body are required")
 
     # Target: all (default) | role (single select) | user (phone)
     target = str(form.get("target") or "all")
@@ -318,13 +318,13 @@ def compose_broadcast(admin: User, request: Request, form: dict) -> dict:
     if target == "role":
         role = str(form.get("role") or "").strip()
         if role not in ("NURSE", "DOCTOR", "PATIENT", "RELATIVE", "STAFF"):
-            raise HTTPException(status_code=400, detail="Role choose karein")
+            raise HTTPException(status_code=400, detail="Select a role")
         roles = [role]
     elif target == "user":
         phone = str(form.get("phone") or "").strip()
         found = User.objects(phone=phone).first() if phone else None
         if found is None:
-            raise HTTPException(status_code=404, detail="User nahi mila")
+            raise HTTPException(status_code=404, detail="User not found")
         user_ids = [str(found.id)]
 
     payload = BroadcastIn(title=title[:200], body=body[:1000],

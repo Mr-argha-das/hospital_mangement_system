@@ -35,7 +35,7 @@ def valid_month(month: str | None) -> str:
             raise ValueError
         return f"{year:04d}-{mon:02d}"
     except (ValueError, AttributeError):
-        raise HTTPException(status_code=400, detail="Month YYYY-MM hona chahiye")
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM")
 
 
 # ---------------------------------------------------------------- salary
@@ -90,11 +90,11 @@ def bill_payload_from_form(form: dict) -> BillGenerate:
     """Form (₹ inputs) -> BillGenerate (PAISE). Up to 3 item rows; mode=duty."""
     patient_id = str(form.get("patient_id") or "").strip()
     if not patient_id:
-        raise HTTPException(status_code=400, detail="Patient choose karein")
+        raise HTTPException(status_code=400, detail="Select a patient")
     period_from = str(form.get("period_from") or "").strip()
     period_to = str(form.get("period_to") or "").strip()
     if not period_from or not period_to:
-        raise HTTPException(status_code=400, detail="Period zaruri hai")
+        raise HTTPException(status_code=400, detail="Period is required")
 
     def _rupees_to_paise(value: str | None) -> int:
         value = (value or "").strip()
@@ -103,7 +103,7 @@ def bill_payload_from_form(form: dict) -> BillGenerate:
         try:
             return int(round(float(value) * 100))
         except ValueError:
-            raise HTTPException(status_code=400, detail="Amount invalid hai")
+            raise HTTPException(status_code=400, detail="Invalid amount")
 
     items: list[BillItemIn] = []
     for i in (1, 2, 3):
@@ -119,11 +119,11 @@ def bill_payload_from_form(form: dict) -> BillGenerate:
                     )
                 )
             except ValueError:
-                raise HTTPException(status_code=400, detail="Qty invalid hai")
+                raise HTTPException(status_code=400, detail="Invalid quantity")
 
     from_duty = str(form.get("mode") or "items") == "duty"
     if not from_duty and not items:
-        raise HTTPException(status_code=400, detail="Kam se kam 1 item ya duty mode")
+        raise HTTPException(status_code=400, detail="At least 1 item or duty mode is required")
 
     return BillGenerate(
         patient_id=patient_id,
@@ -194,7 +194,7 @@ def bill_pdf_bytes(bill_id: str) -> bytes:
 def mark_paid_payload(form: dict) -> BillMarkPaid:
     mode = str(form.get("mode") or "").strip()
     if not mode:
-        raise HTTPException(status_code=400, detail="Mode zaruri hai")
+        raise HTTPException(status_code=400, detail="Mode is required")
     return BillMarkPaid(mode=mode[:20], reference=(str(form.get("reference") or "")[:120] or None))
 
 
@@ -248,9 +248,9 @@ def set_joining_fee(admin: User, request: Request, form: dict) -> SiteSettings:
     try:
         rupees = float(value)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Amount invalid hai")
+        raise HTTPException(status_code=400, detail="Invalid amount")
     if rupees < 0:
-        raise HTTPException(status_code=400, detail="Amount >= 0 hona chahiye")
+        raise HTTPException(status_code=400, detail="Amount must be >= 0")
     paise = int(round(rupees * 100))
     site = get_site_settings()
     site.joining_fee_amount = paise

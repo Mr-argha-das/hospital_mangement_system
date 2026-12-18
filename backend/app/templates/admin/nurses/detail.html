@@ -30,7 +30,7 @@
     <p><b>Account:</b> {{ bank.account_number or "—" }}</p>
     <p><b>IFSC:</b> {{ bank.ifsc_code or "—" }}</p>
     <p><b>UPI:</b> {{ bank.upi_id or "—" }}</p>
-    {% else %}<p class="muted">Koi bank details nahi.</p>{% endif %}
+    {% else %}<p class="muted">No bank details on file.</p>{% endif %}
   </div>
   <div class="card" style="padding: 1rem;">
     <h2 style="margin-top:0">Documents</h2>
@@ -51,7 +51,7 @@
       </li>
       {% endfor %}
     </ul>
-    {% else %}<p class="muted">Koi document upload nahi.</p>{% endif %}
+    {% else %}<p class="muted">No documents uploaded.</p>{% endif %}
   </div>
 </div>
 
@@ -68,9 +68,9 @@
       {% endif %}
       {% if profile.verification_status != "REJECTED" %}
       <form method="post" action="/admin/nurses/{{ user.id }}/reject" class="inline"
-            data-confirm="Reject this nurse? Reason zaruri hai.">
+            data-confirm="Reject this nurse? A reason is required.">
         {{ csrf_input() }}
-        <label class="field"><span>Reject reason *</span><input name="reason" required minlength="3" placeholder="reason likhein"></label>
+        <label class="field"><span>Reject reason *</span><input name="reason" required minlength="3" placeholder="enter reason"></label>
         <button class="btn btn-danger" type="submit">Reject</button>
       </form>
       {% endif %}
@@ -99,7 +99,7 @@
       </form>
       {% endif %}
       <form method="post" action="/admin/nurses/{{ user.id }}/face-reset" class="inline"
-            data-confirm="Face template DELETE karein? Nurse dobara enroll karegi.">
+            data-confirm="Delete the face template? The nurse will have to re-enroll.">
         {{ csrf_input() }}
         <button class="btn btn-danger" type="submit">Reset Face</button>
       </form>

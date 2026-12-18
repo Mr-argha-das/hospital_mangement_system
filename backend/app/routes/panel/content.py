@@ -28,7 +28,7 @@ def about_page(request: Request, user: User = Depends(module_guard)):
 
     site = get_site_settings()
     form = {
-        "heading": "About / Terms / Privacy (HTML — save par sanitize hota hai)",
+        "heading": "About / Terms / Privacy (HTML — sanitized on save)",
         "action": "/admin/about/save",
         "submit": "Save pages",
         "fields": [

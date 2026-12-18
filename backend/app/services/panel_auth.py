@@ -2,7 +2,7 @@
 login rate-limit (5/10min per IP+phone), flash messages.
 
 - Token cookie: HttpOnly, SameSite=Lax, Secure = settings.COOKIE_SECURE, 24h.
-- CSRF cookie: JS/forms ko milni chahiye (non-HttpOnly), har state-changing
+- CSRF cookie: must be readable by JS/forms (non-HttpOnly); every state-changing
   POST/PUT/DELETE par double-submit match — miss/invalid = 403.
 """
 import hmac
@@ -46,7 +46,7 @@ def check_login_rate(request: Request, phone: str) -> None:
     stamps = [t for t in _LOGIN_FAILURES.get(key, []) if now - t < _RATE_WINDOW_SECONDS]
     _LOGIN_FAILURES[key] = stamps
     if len(stamps) >= _RATE_LIMIT:
-        raise HTTPException(status_code=429, detail="Too many attempts — 10 min baad try karein")
+        raise HTTPException(status_code=429, detail="Too many attempts — try again in 10 minutes")
 
 
 def record_login_failure(request: Request, phone: str) -> None:
@@ -72,7 +72,7 @@ def issue_admin_session(response: Response, user: User) -> str:
     response.set_cookie(
         CSRF_COOKIE, csrf,
         max_age=max_age, path=COOKIE_PATH,
-        httponly=False, samesite="lax", secure=settings.COOKIE_SECURE,  # JS chahiye
+        httponly=False, samesite="lax", secure=settings.COOKIE_SECURE,  # JS reads it
     )
     return csrf
 

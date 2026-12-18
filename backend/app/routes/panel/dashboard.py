@@ -28,7 +28,7 @@ def _guard_dashboard(user: User) -> None:
     target = first_allowed_admin_path(user)
     if target and target != "/admin":
         raise HTTPException(status_code=302, headers={"Location": target})
-    raise HTTPException(status_code=403, detail="Dashboard allowed nahi hai")
+    raise HTTPException(status_code=403, detail="Dashboard is not allowed for your account")
 
 
 @router.get("/")

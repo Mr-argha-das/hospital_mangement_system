@@ -21,5 +21,5 @@ def module_guard(request: Request, user: User = Depends(panel_admin)) -> User:
     login/logout exempt (module check nahi)."""
     module = module_for_path(request.url.path)
     if module and module not in MODULE_EXEMPT_PATHS and not has_permission(user, module):
-        raise HTTPException(status_code=403, detail="Is module tak access nahi hai")
+        raise HTTPException(status_code=403, detail="You do not have access to this module")
     return user

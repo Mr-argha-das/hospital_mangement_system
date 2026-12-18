@@ -48,7 +48,7 @@
           </div>
           <label style="font-size:.85rem; display:flex; gap:.4rem; align-items:center; margin-top:.5rem; color:var(--danger)">
             <input type="checkbox" name="confirm_super" value="1">
-            I confirm — ye SUPER admin hoga (koi module restriction nahi)
+            I confirm — this will be a SUPER admin (no module restrictions)
           </label>
         </fieldset>
       {% else %}
@@ -100,7 +100,7 @@
         </td>
       </tr>
       {% else %}
-      <tr><td class="empty" colspan="{{ columns|length + 1 }}">Koi record nahi mila.</td></tr>
+      <tr><td class="empty" colspan="{{ columns|length + 1 }}">No records found.</td></tr>
       {% endfor %}
     </tbody>
   </table>

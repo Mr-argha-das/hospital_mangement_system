@@ -1,7 +1,7 @@
 """Panel attendance: monthly grid (present/absent/late), punches list (GPS map
 link + face score), manual correction (method=MANUAL + reason + audit).
 
-LATE rule v1 (Open Question — expected shift start times model mein nahi hain):
+LATE rule v1 (Open Question — expected shift start times are not in the model):
   DAY shift   -> punch_in 09:00 ya uske baad = LATE
   NIGHT shift -> punch_in 21:00 ya uske baad = LATE
   24_HOURS/FLEX/koi duty nahi -> kabhi LATE nahi
@@ -26,7 +26,7 @@ def _parse_month(month: str | None) -> tuple[int, int]:
                 raise ValueError
             return year, mon
         except ValueError:
-            raise HTTPException(status_code=400, detail="Month YYYY-MM hona chahiye")
+            raise HTTPException(status_code=400, detail="Month must be YYYY-MM")
     now = utcnow()
     return now.year, now.month
 
@@ -149,7 +149,7 @@ def correct(admin: User, request: Request, form: dict) -> dict:
     reason ZARURI (>=3 chars) — audit row bhi banti hai."""
     reason = str(form.get("reason") or "").strip()
     if len(reason) < 3:
-        raise HTTPException(status_code=400, detail="Reason zaruri hai")
+        raise HTTPException(status_code=400, detail="Reason is required")
 
     nurse_id = str(form.get("nurse_id") or "").strip()
     try:
@@ -165,14 +165,14 @@ def correct(admin: User, request: Request, form: dict) -> dict:
     try:
         day = datetime.strptime(day_str, "%Y-%m-%d").date()
     except ValueError:
-        raise HTTPException(status_code=400, detail="Date YYYY-MM-DD honi chahiye")
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
     if day > utcnow().date():
-        raise HTTPException(status_code=400, detail="Future date correct nahi ho sakti")
+        raise HTTPException(status_code=400, detail="Future dates cannot be corrected")
 
     punch_in = _parse_dt(form.get("punch_in"), "punch_in")
     punch_out = _parse_dt(form.get("punch_out"), "punch_out")
     if punch_in and punch_out and punch_out < punch_in:
-        raise HTTPException(status_code=400, detail="punch_out punch_in se pehle nahi")
+        raise HTTPException(status_code=400, detail="punch_out cannot be before punch_in")
 
     row = NurseAttendance.objects(nurse=nurse, date=day).first()
     created = row is None

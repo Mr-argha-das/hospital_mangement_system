@@ -50,7 +50,7 @@ def _hospital_or_404(hospital_id: str) -> HospitalModel:
 def create_hospital(admin: User, request: Request, form: dict) -> HospitalModel:
     name = str(form.get("name") or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Name zaruri hai")
+        raise HTTPException(status_code=400, detail="Name is required")
     h = HospitalModel(
         name=name[:200],
         address=str(form.get("address") or "").strip()[:500],
@@ -67,7 +67,7 @@ def update_hospital(admin: User, request: Request, hospital_id: str,
     h = _hospital_or_404(hospital_id)
     name = str(form.get("name") or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Name zaruri hai")
+        raise HTTPException(status_code=400, detail="Name is required")
     h.name = name[:200]
     h.address = str(form.get("address") or "").strip()[:500]
     h.phone = str(form.get("phone") or "").strip()[:15]
@@ -213,7 +213,7 @@ def verify_consent(admin: User, request: Request, consent_id: str,
     c = _consent_or_404(consent_id)
     if not c.signed_at and verified:
         raise HTTPException(status_code=400,
-                            detail="Unsigned consent verify nahi ho sakta")
+                            detail="Unsigned consent cannot be verified")
     c.admin_verified = verified
     c.save()
     log_audit(request, admin,
@@ -231,12 +231,12 @@ def consent_pdf_path(consent_id: str) -> str:
 
     c = _consent_or_404(consent_id)
     if not c.pdf_path:
-        raise HTTPException(status_code=404, detail="Consent PDF nahi bana")
+        raise HTTPException(status_code=404, detail="Consent PDF has not been generated")
     app_root = Path(__file__).resolve().parents[1]      # backend/app
     target = (app_root / c.pdf_path).resolve()
     uploads_root = (app_root / "uploads").resolve()
     if not str(target).startswith(str(uploads_root)) or not target.is_file():
-        raise HTTPException(status_code=404, detail="File uploads/ mein nahi mili")
+        raise HTTPException(status_code=404, detail="File not found in uploads/")
     return str(target)
 
 
@@ -287,7 +287,7 @@ def sos_resolve(admin: User, request: Request, alert_id: str, note: str):
 
     note = (note or "").strip()
     if not note:
-        raise HTTPException(status_code=400, detail="Resolution note zaruri hai")
+        raise HTTPException(status_code=400, detail="Resolution note is required")
     alert = nsvc._get_alert(alert_id)
     result = nsvc.sos_resolve(alert_id, admin)   # ACK -> RESOLVED (409 rules)
     alert.reload()

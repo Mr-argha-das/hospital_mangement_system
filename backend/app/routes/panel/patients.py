@@ -132,7 +132,7 @@ async def patient_assign_nurse(
     form["patient_id"] = str(profile.id)
     nurse_id = str(form.pop("nurse_id", "")).strip()
     if not nurse_id:
-        raise HTTPException(status_code=400, detail="Nurse choose karein")
+        raise HTTPException(status_code=400, detail="Select a nurse")
     nurse_svc.assign_duty(user, request, nurse_id, form, module="patients")
     return _redirect(f"/admin/patients/{patient_id}", "Nurse assigned (duty created)")
 

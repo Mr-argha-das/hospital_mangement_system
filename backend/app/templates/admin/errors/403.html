@@ -4,7 +4,7 @@
 <div class="error-page">
   <div class="error-code">403</div>
   <h1>Access Denied</h1>
-  <p class="muted">{{ detail or 'Is module tak access nahi hai.' }}</p>
-  <a class="btn btn-primary" href="/admin">Wapas Dashboard par</a>
+  <p class="muted">{{ detail or "You do not have access to this module." }}</p>
+  <a class="btn btn-primary" href="/admin">Back to Dashboard</a>
 </div>
 {% endblock %}

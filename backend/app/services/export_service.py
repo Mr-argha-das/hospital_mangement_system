@@ -176,7 +176,7 @@ def build(kind: str, month: str | None = None) -> tuple[str, bytes]:
     if kind not in EXPORT_KINDS:
         raise HTTPException(status_code=400, detail="Unknown export kind")
     if month and not re.fullmatch(r"\d{4}-\d{2}", month):
-        raise HTTPException(status_code=400, detail="Month YYYY-MM hona chahiye")
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM")
     if kind == "attendance":
         m = month or datetime.now().strftime("%Y-%m")
         return f"attendance-{m}.xlsx", attendance_xlsx(m)

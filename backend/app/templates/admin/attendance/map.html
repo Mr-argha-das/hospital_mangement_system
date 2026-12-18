@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+{% block title %}Live Duty Map — WeCare Admin{% endblock %}
+{% block breadcrumbs %}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/attendance">Attendance</a> <span>/</span> Live Map
+{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<style>
+  #duty-map {
+    height: calc(100vh - 220px); min-height: 380px; width: 100%;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--light);
+  }
+  .map-meta { display:flex; gap:1rem; align-items:center; margin:.6rem 0; font-size:.88rem; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:.3rem; }
+  .dot-fresh { background:#176B5B; } .dot-stale { background:#9AA5A1; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Live Duty Map</h1>
+<div class="map-meta">
+  <span><span class="dot dot-fresh"></span>Live (≤10 min)</span>
+  <span><span class="dot dot-stale"></span>Stale (grey)</span>
+  <span id="refresh-note" class="muted">Auto-refresh: 30s</span>
+  <span id="count-note" class="muted"></span>
+</div>
+<div id="duty-map" role="application" aria-label="Live duty map"></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/attendance_map.js"></script>
+{% endblock %}

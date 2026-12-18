@@ -1,0 +1,108 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, pagination, filter_bar, form_field, csrf_input %}
+{% block title %}Relatives — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Relatives{% endblock %}
+{% block content %}
+<h1>Relatives <span class="muted">({{ total }} access request(s))</span></h1>
+
+<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
+  <div class="card" style="padding:1rem; flex:1; min-width:280px;">
+    <h2 style="margin-top:0">+ Create Relative User</h2>
+    <form method="post" action="/admin/relatives/users/create">
+      {{ csrf_input() }}
+      <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+        {{ form_field("phone", "Phone *", type="tel", required=true, placeholder="10-digit") }}
+        {{ form_field("name", "Name *", required=true) }}
+      </div>
+      <button class="btn btn-primary" type="submit">Create</button>
+    </form>
+  </div>
+
+  <div class="card" style="padding:1rem; flex:2; min-width:340px;">
+    <h2 style="margin-top:0">Relative Users <small class="muted">(max 100)</small></h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Name</th><th>Phone</th><th>Status</th><th>Edit name</th><th></th></tr></thead>
+        <tbody>
+          {% if users %}
+          {% for u in users %}
+          <tr>
+            <td>{{ u.name or "—" }}</td>
+            <td>{{ u.phone }}</td>
+            <td>{{ u.status }}</td>
+            <td>
+              <form method="post" action="/admin/relatives/users/{{ u.id }}/update" class="inline">
+                {{ csrf_input() }}
+                <input name="name" value="{{ u.name }}" aria-label="New name" style="width:130px">
+                <button class="btn btn-sm btn-ghost" type="submit">Save</button>
+              </form>
+            </td>
+            <td>
+              <form method="post" action="/admin/relatives/users/{{ u.id }}/toggle" class="inline"
+                    data-confirm="{{ 'Deactivate this relative?' if u.status == 'Active' else 'Activate?' }}">
+                {{ csrf_input() }}
+                <button class="btn btn-sm {{ 'btn-danger' if u.status == 'Active' else '' }}" type="submit">
+                  {{ "Deactivate" if u.status == "Active" else "Activate" }}
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr><td class="empty" colspan="5">Koi relative user nahi.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<h2>Access Requests</h2>
+{% set fields = [
+  {"name": "status", "label": "Status", "type": "select", "value": status,
+   "options": ["PENDING", "APPROVED"]}
+] %}
+{{ filter_bar("/admin/relatives", fields) }}
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>Relative</th><th>Patient</th><th>Status</th><th>Permissions</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      {% if rows %}
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.relative }}</td>
+        <td>{{ r.patient }}</td>
+        <td>{{ r.status }}</td>
+        <td>{{ r.permissions }}</td>
+        <td>
+          <form method="post" action="/admin/relatives/access/{{ r.id }}/approve">
+            {{ csrf_input() }}
+            <fieldset style="border:0; padding:0; margin:0 0 .4rem">
+              <legend class="muted" style="font-size:.75rem">
+                {{ "Approve / update permissions" if r.status == "APPROVED" else "Approve with permissions" }}
+              </legend>
+              {% for perm in permissions %}
+              <label style="display:inline-block; margin-right:.6rem; font-size:.85rem">
+                <input type="checkbox" name="{{ perm }}" value="on"
+                       {% if perm in r.permissions.split(', ') %}checked{% endif %}> {{ perm }}
+              </label>
+              {% endfor %}
+            </fieldset>
+            <button class="btn btn-sm {{ 'btn' if r.status == 'APPROVED' else 'btn-primary' }}" type="submit">
+              {{ "Save permissions" if r.status == "APPROVED" else "Approve" }}
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="5">Koi access request nahi.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, page_size, total, "/admin/relatives") }}
+{% endblock %}

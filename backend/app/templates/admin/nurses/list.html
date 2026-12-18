@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, pagination, filter_bar %}
+{% block title %}{{ title }} — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }} <span class="muted">({{ total }})</span></h1>
+
+{% set fields = [
+  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone ya name"},
+  {"name": "status", "label": "Status", "type": "select", "value": status,
+   "options": ["PENDING", "APPROVED", "REJECTED"]}
+] %}
+{{ filter_bar(path, fields) }}
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th scope="col">Name</th><th scope="col">Phone</th>
+        <th scope="col">Verification</th><th scope="col">Police</th>
+        <th scope="col">Account</th><th scope="col">Joined</th><th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if rows %}
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.name or "—" }}</td>
+        <td>{{ r.phone }}</td>
+        <td>{{ r.status }}</td>
+        <td>{{ r.police }}</td>
+        <td>{% if r.active %}Active{% else %}Blocked{% endif %}</td>
+        <td>{{ r.created_at.strftime('%Y-%m-%d') if r.created_at else "—" }}</td>
+        <td><a class="btn btn-sm btn-ghost" href="/admin/nurses/{{ r.id }}">View</a></td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="7">Koi nurse nahi mili.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, page_size, total, path) }}
+{% endblock %}

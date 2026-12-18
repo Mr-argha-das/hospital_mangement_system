@@ -1,0 +1,114 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, pagination, form_field, csrf_input %}
+{% block title %}Attendance — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Attendance{% endblock %}
+{% block head %}
+<style>
+  .cal { border-collapse: collapse; width: 100%; max-width: 760px; background:#fff; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .cal th { background: var(--light); color: var(--secondary); font-size:.78rem; padding:.4rem; }
+  .cal td { border:1px solid var(--border); height:52px; width:14.28%; text-align:center; vertical-align:middle; font-size:.8rem; position:relative; }
+  .cal .day-num { font-weight:700; color: var(--secondary); display:block; }
+  .cell-PRESENT { background:#E2F4EC; } .cell-PRESENT .day-num { color: var(--success); }
+  .cell-LATE { background:#FDF1E3; } .cell-LATE .day-num { color:#B26A16; }
+  .cell-ABSENT { background:#FBE9E9; } .cell-ABSENT .day-num { color: var(--danger); }
+  .cell-FUTURE { background:#F1F4F3; color:#9AA5A1; }
+  .legend span { display:inline-block; padding:.15rem .6rem; margin-right:.5rem; border-radius:999px; font-size:.78rem; }
+  .lg-p { background:#E2F4EC; color:var(--success);} .lg-l { background:#FDF1E3; color:#B26A16;}
+  .lg-a { background:#FBE9E9; color:var(--danger);} .lg-f { background:#F1F4F3; color:#9AA5A1;}
+</style>
+{% endblock %}
+{% block content %}
+<h1>Attendance</h1>
+
+<form class="filter-bar" method="get" action="/admin/attendance">
+  <label class="field"><span>Nurse *</span>
+    <select name="nurse_id" required>
+      <option value="">— choose —</option>
+      {% for n in nurses %}
+      <option value="{{ n.id }}" {% if nurse and n.id == nurse.id|string %}selected{% endif %}>{{ n.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="field"><span>Month</span>
+    <input type="month" name="month" value="{{ month }}">
+  </label>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+{% if nurse %}
+<h2>{{ nurse.name or nurse.phone }} — {{ grid.year }}-{{ '%02d'|format(grid.month) }}
+  <span class="muted">(shift: {{ grid.shift or '—' }})</span>
+</h2>
+<p class="legend">
+  <span class="lg-p">Present {{ grid.counts.present }}</span>
+  <span class="lg-l">Late {{ grid.counts.late }}</span>
+  <span class="lg-a">Absent {{ grid.counts.absent }}</span>
+  <span class="lg-f">Upcoming {{ grid.counts.future }}</span>
+</p>
+
+<table class="cal" role="grid" aria-label="Monthly attendance grid">
+  <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
+  <tbody>
+    {% for week in grid.weeks %}
+    <tr>
+      {% for cell in week %}
+        {% if cell.empty %}
+        <td class="cell-FUTURE"></td>
+        {% else %}
+        <td class="cell-{{ cell.status }}" data-status="{{ cell.status }}" data-date="{{ cell.date }}"
+            title="{{ cell.date }} — {{ cell.status }}">
+          <span class="day-num">{{ cell.day }}</span>
+          {% if cell.status == 'LATE' %}late{% elif cell.status == 'PRESENT' %}ok{% elif cell.status == 'ABSENT' %}absent{% endif %}
+        </td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Punches</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>Date</th><th>In</th><th>Out</th><th>Method</th><th>Face score</th><th>GPS</th><th>Map</th></tr>
+    </thead>
+    <tbody>
+      {% if punch_rows %}
+      {% for p in punch_rows %}
+      <tr>
+        <td>{{ p.date }}</td>
+        <td>{{ p.punch_in.strftime('%H:%M') if p.punch_in else '—' }}</td>
+        <td>{{ p.punch_out.strftime('%H:%M') if p.punch_out else '—' }}</td>
+        <td>{{ p.method or '—' }}</td>
+        <td>{{ '%.3f'|format(p.face_score) if p.face_score is not none else '—' }}</td>
+        <td>{% if p.latitude is not none %}{{ '%.5f'|format(p.latitude) }}, {{ '%.5f'|format(p.longitude) }} (±{{ p.accuracy|int if p.accuracy is not none else '?' }}m){% else %}—{% endif %}</td>
+        <td>{% if p.map_link %}<a href="{{ p.map_link }}" target="_blank" rel="noopener">Open map</a>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="7">Is month mein koi punch nahi.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Manual Correction</h2>
+<div class="card" style="padding:1rem; max-width:560px;">
+  <form method="post" action="/admin/attendance/correct">
+    {{ csrf_input() }}
+    <input type="hidden" name="nurse_id" value="{{ nurse.id }}">
+    <label class="field"><span>Date *</span><input type="date" name="date" required></label>
+    <label class="field"><span>Punch in</span><input type="datetime-local" name="punch_in"></label>
+    <label class="field"><span>Punch out</span><input type="datetime-local" name="punch_out"></label>
+    <label class="field"><span>Reason *</span>
+      <input name="reason" required minlength="3" placeholder="missed punch / wrong time ...">
+    </label>
+    <button class="btn btn-primary" type="submit">Apply Correction</button>
+    <small class="muted">method=MANUAL set hota hai + audit log banta hai.</small>
+  </form>
+</div>
+{% else %}
+<p class="muted">Nurse choose karke month dekhein.</p>
+{% endif %}
+{% endblock %}

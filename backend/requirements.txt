@@ -1,0 +1,27 @@
+# --- Runtime (Phase 1 ke liye minimal; aage phases mein openpyxl/reportlab/razorpay add honge) ---
+fastapi>=0.115.0,<1.0        # API framework (fixed stack)
+uvicorn[standard]>=0.30.0    # ASGI server (fixed stack)
+mongoengine>=0.29.1          # ODM over MongoDB (fixed stack)
+pymongo>=4.6.0               # mongoengine ka underlying driver
+python-jose[cryptography]>=3.3.0  # JWT HS256 (fixed stack)
+passlib>=1.7.4               # password hashing — pbkdf2_sha256 pure-Python, system crypt nahi chahiye
+pydantic-settings>=2.2.0     # env-based config, no secrets in code
+
+# --- Face attendance (Phase 3) ---
+Pillow>=10.0                 # image validate + EXIF strip (biometric privacy rule — bina ye possible nahi)
+opencv-python-headless>=4.9,<5  # primary face engine: 4.x Haar cascade XMLs package ke saath bundled (offline); 5.x ne legacy CascadeClassifier hatayi hai
+
+# --- Phase 4: payments / PDF / push ---
+reportlab>=4,<5              # pure-Python PDF (bills, payslips, consent) — system libs nahi chahiye
+razorpay>=1.4,<2             # Razorpay order create + signature verify (official SDK)
+firebase-admin>=6,<7         # FCM push — creds nahi ho to dev mein silent no-op
+
+# --- Phase 5: admin panel ---
+jinja2>=3.1                  # server-rendered HTML templates (autoescape on)
+python-multipart>=0.0.9      # HTML form POST parsing (login/forms)
+openpyxl>=3.1                # Excel exports (formula-injection guard ke saath)
+
+# --- Test-only ---
+pytest>=8.0.0
+mongomock>=4.1.2             # in-memory Mongo — tests ko real DB nahi chahiye
+httpx>=0.27.0                # FastAPI TestClient ka transport

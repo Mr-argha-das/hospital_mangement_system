@@ -1,0 +1,33 @@
+# --- Secrets: kabhi commit mat karo ---
+.env
+.env.*
+!.env.example
+*.env.local
+key.properties
+*.keystore
+*.jks
+*.p12
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+.DS_Store
+
+# --- User uploads (Aadhaar, photos — git par kabhi nahi) ---
+backend/app/uploads/*
+!backend/app/uploads/.gitkeep
+
+# --- Logs ---
+*.log

@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% block title %}Exports — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Exports{% endblock %}
+{% block content %}
+<h1>Excel exports <span class="muted">(openpyxl)</span></h1>
+<p class="muted" style="max-width:640px">
+  Har export AdminAuditLog mein record hota hai. Formula-injection guard active:
+  cells jinme <code>=</code>, <code>+</code>, <code>-</code> ya <code>@</code>
+  se shuru hoti hain, unhe Excel literal text samjhta hai. Salary/attendance ke
+  columns <b>PAISE</b> mein hain.
+</p>
+<div style="display:flex; gap:.8rem; flex-wrap:wrap; margin-top:1rem">
+  {% for k in kinds %}
+  <a class="card" style="padding:1rem 1.2rem; text-decoration:none; min-width:200px"
+     href="/admin/export/excel?kind={{ k.key }}">
+    <b style="color:var(--primary)">⬇ {{ k.label }}</b>
+    <div class="muted" style="font-size:.85rem; margin-top:.3rem">{{ k.hint }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

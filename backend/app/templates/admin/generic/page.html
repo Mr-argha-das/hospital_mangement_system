@@ -1,0 +1,113 @@
+{# Generic admin page: form (create/edit) + filters + table + actions + pagination.
+   Contract: title_text, count?, columns, rows[{cells, actions}],
+   form?{heading,action,submit,fields[],values{}}, filters?{action,fields[]},
+   refresh?, page?, page_size?, total?, path.
+   cells[i] = str | {href,label} (dict = link, autoescape ke saath).
+   action = {label, url, method?, confirm?, status?} — POST mini-form. #}
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import filter_bar, pagination, csrf_input %}
+{% block title %}{{ title_text }} — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title_text }}{% endblock %}
+{% block head %}
+  {% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}
+{% endblock %}
+{% block content %}
+<h1>{{ title_text }}{% if count is not none and count is defined %} <span class="muted">({{ count }})</span>{% endif %}</h1>
+
+{% if form %}
+<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;" open>
+  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">{{ form.heading }}</summary>
+  <form method="post" action="{{ form.action }}" style="margin-top:.8rem; max-width:760px;">
+    {{ csrf_input() }}
+    {% for f in form.fields %}
+      {% set current = f.get('value', '') or form['values'].get(f.name, '') %}
+      {% if f.type|default('text') == 'textarea' %}
+        <label class="field"><span>{{ f.label }}{% if f.required|default(false) %} *{% endif %}</span>
+          <textarea name="{{ f.name }}" rows="{{ f.rows|default(6) }}"
+                    {% if f.required|default(false) %}required{% endif %}
+                    placeholder="{{ f.placeholder|default('') }}">{{ current }}</textarea>
+        </label>
+      {% elif f.type|default('text') == 'select' %}
+        <label class="field"><span>{{ f.label }}</span>
+          <select name="{{ f.name }}">
+            {% for opt in f.options %}
+            <option value="{{ opt }}" {% if opt == current %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% elif f.type == 'modules' %}
+        <fieldset style="border:1px solid var(--border); border-radius:8px; padding:.6rem; margin:.5rem 0">
+          <legend style="font-size:.85rem; color:var(--secondary)">{{ f.label }}</legend>
+          <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.3rem">
+            {% for m in module_choices %}
+            <label style="font-size:.88rem; display:flex; gap:.4rem; align-items:center">
+              <input type="checkbox" name="modules" value="{{ m.key }}"
+                     {% if m.checked %}checked{% endif %}> {{ m.label }}
+            </label>
+            {% endfor %}
+          </div>
+          <label style="font-size:.85rem; display:flex; gap:.4rem; align-items:center; margin-top:.5rem; color:var(--danger)">
+            <input type="checkbox" name="confirm_super" value="1">
+            I confirm — ye SUPER admin hoga (koi module restriction nahi)
+          </label>
+        </fieldset>
+      {% else %}
+        <label class="field"><span>{{ f.label }}{% if f.required|default(false) %} *{% endif %}</span>
+          <input type="{{ f.type|default('text') }}" name="{{ f.name }}" value="{{ current }}"
+                 {% if f.required|default(false) %}required{% endif %}
+                 placeholder="{{ f.placeholder|default('') }}">
+        </label>
+      {% endif %}
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">{{ form.submit }}</button>
+  </form>
+</details>
+{% endif %}
+
+{% if filters %}
+{{ filter_bar(filters.action, filters.fields) }}
+{% endif %}
+
+{% if columns %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th>Actions</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        {% for cell in row.cells %}
+        <td>
+          {% if cell is mapping %}<a href="{{ cell.href }}" target="_blank" rel="noopener">{{ cell.label }}</a>
+          {% else %}{{ cell }}{% endif %}
+        </td>
+        {% endfor %}
+        <td>
+          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
+            {% for a in row.actions %}
+              {% if a.method|default('GET') == 'POST' %}
+              <form method="post" action="{{ a.url }}" class="inline"
+                    {% if a.confirm %}data-confirm="{{ a.confirm }}"{% endif %}>
+                {{ csrf_input() }}
+                {% if a.status %}<input type="hidden" name="status" value="{{ a.status }}">{% endif %}
+                <button class="btn btn-sm {% if a.label == 'Delete' %}btn-danger{% endif %}"
+                        type="submit">{{ a.label }}</button>
+              </form>
+              {% else %}
+              <a class="btn btn-sm btn-ghost" href="{{ a.url }}">{{ a.label }}</a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td class="empty" colspan="{{ columns|length + 1 }}">Koi record nahi mila.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if page is defined and total is defined and page is not none %}
+{{ pagination(page, page_size, total, path) }}
+{% endif %}
+{% endblock %}

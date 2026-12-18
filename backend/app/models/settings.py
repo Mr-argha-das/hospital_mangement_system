@@ -1,0 +1,38 @@
+"""SiteSettings — singleton document: joining fee + company details (PDF headers)."""
+from datetime import datetime, timezone
+
+from mongoengine import DateTimeField, Document, IntField, StringField
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class SiteSettings(Document):
+    """Ek hi document (lazy singleton). joining_fee_amount = INTEGER PAISE.
+    Company details bill/payslip/consent PDF ke header mein jate hain.
+    Admin edit Phase 5 mein."""
+
+    joining_fee_amount = IntField(default=0)   # PAISE (env JOINING_FEE_AMOUNT_PAISE se seed)
+    company_name = StringField(default="WeCare HMS")
+    company_address = StringField(default="")
+    company_phone = StringField(default="")
+    company_email = StringField(default="")
+    # Phase 5: About/Terms/Privacy HTML — save par sanitize (html_sanitize),
+    # render autoescape+sanitized (app hi serve karta hai).
+    about_html = StringField(default="")
+    terms_html = StringField(default="")
+    privacy_html = StringField(default="")
+    updated_at = DateTimeField(default=utcnow)
+
+    meta = {"collection": "site_settings"}
+
+
+def get_site_settings() -> SiteSettings:
+    """Lazy singleton — pehli baar env defaults se banta hai."""
+    from app.core.config import settings as cfg
+
+    s = SiteSettings.objects.first()
+    if s is None:
+        s = SiteSettings(joining_fee_amount=cfg.JOINING_FEE_AMOUNT_PAISE).save()
+    return s

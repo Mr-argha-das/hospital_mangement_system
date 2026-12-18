@@ -1,0 +1,87 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, form_field, csrf_input %}
+{% block title %}Salary — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Salary{% endblock %}
+{% block content %}
+<h1>Salary — {{ month }}</h1>
+
+<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
+  <div class="card" style="padding:1rem;">
+    <h2 style="margin-top:0">Generate month</h2>
+    <form method="post" action="/admin/salary/generate-month" class="filter-bar" style="margin:0">
+      {{ csrf_input() }}
+      <label class="field"><span>Month</span><input type="month" name="month" value="{{ month }}"></label>
+      <button class="btn btn-primary" type="submit">Generate (idempotent)</button>
+    </form>
+  </div>
+  <p class="muted" style="max-width:420px">
+    Formula: <code>net = present_days × rate − advance − deductions + bonus</code>
+    (sab PAISE; UI ₹). Deductions/bonus yahan adjust hoti hain.
+  </p>
+</div>
+
+{% if rows %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Nurse</th><th>Base ₹</th><th>Advance ₹</th><th>Deductions ₹</th>
+        <th>Bonus ₹</th><th>Net ₹</th><th>Status</th><th>Paid via</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a href="/admin/salary/payslip?nurse_id={{ r.nurse_id }}&month={{ month }}"
+               title="Payslip PDF">{{ r.nurse }}</a></td>
+        <td>{{ "%.2f"|format(r.base) }}</td>
+        <td>{{ "%.2f"|format(r.advance) }}</td>
+        <td>{{ "%.2f"|format(r.deductions) }}</td>
+        <td>{{ "%.2f"|format(r.bonus) }}</td>
+        <td><b>{{ "%.2f"|format(r.net) }}</b></td>
+        <td>{{ r.status }}</td>
+        <td>{{ r.mode }}{% if r.reference != "—" %} ({{ r.reference }}){% endif %}</td>
+        <td>
+          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
+            <form method="post" action="/admin/salary/{{ r.id }}/adjust" class="inline">
+              {{ csrf_input() }}
+              <input name="deductions" type="number" step="0.01" min="0"
+                     value="{{ r.deductions }}" aria-label="Deductions ₹" style="width:80px">
+              <input name="bonus" type="number" step="0.01" min="0"
+                     value="{{ r.bonus }}" aria-label="Bonus ₹" style="width:80px">
+              <button class="btn btn-sm btn-ghost" type="submit">Adjust</button>
+            </form>
+            {% if r.advance_pending %}
+            <form method="post" action="/admin/salary/{{ r.id }}/approve-advance" class="inline">
+              {{ csrf_input() }}
+              <button class="btn btn-sm" type="submit">Approve advance</button>
+            </form>
+            <form method="post" action="/admin/salary/{{ r.id }}/reject-advance" class="inline"
+                  data-confirm="Reject this advance?">
+              {{ csrf_input() }}
+              <button class="btn btn-sm btn-danger" type="submit">Reject</button>
+            </form>
+            {% endif %}
+            {% if r.status != "PAID" %}
+            <form method="post" action="/admin/salary/{{ r.id }}/pay" class="inline">
+              {{ csrf_input() }}
+              <select name="mode" aria-label="Payment mode">
+                <option value="CASH">CASH</option>
+                <option value="UPI">UPI</option>
+                <option value="BANK">BANK</option>
+              </select>
+              <input name="reference" placeholder="ref (optional)" style="width:90px">
+              <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">Is month ki salary generate nahi hui — upar se generate karein.</p>
+{% endif %}
+{% endblock %}

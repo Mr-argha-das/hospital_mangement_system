@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination, form_field, csrf_input %}
+{% from "admin/_macros.html" import table, pagination, form_field, csrf_input with context %}
 {% block title %}Attendance — WeCare Admin{% endblock %}
 {% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Attendance{% endblock %}
 {% block head %}

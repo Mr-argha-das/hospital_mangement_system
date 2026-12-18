@@ -51,13 +51,44 @@ def render_panel(
     user = admin if admin is not None else panel_user_from_request(request)
     flash = read_flash(request)
     csrf = request.cookies.get("wecare_csrf", "")
+    # Topbar bell ke liye unread in-app notifications (real query, no fake)
+    unread = 0
+    if user is not None:
+        from app.models.ops import Notification
+
+        unread = Notification.objects(user=user, is_read=False).count()
+    menu = menu_for(user)
+    # Command palette ke liye flat nav JSON (sirf allowed modules)
+    palette_nav = [
+        {
+            "label": it["label"],
+            "url": it["path"],
+            "icon": it.get("icon", "corner-down-left"),
+        }
+        for _section, items in menu
+        for it in items
+    ]
+    # Topbar page title — active menu item se (breadcrumb alag block hai)
+    active = request.url.path.rstrip("/") or "/admin"
+    page_title = "Dashboard"
+    for _section, items in menu:
+        for it in items:
+            p = it["path"].rstrip("/")
+            if p == "/admin":
+                continue
+            if active == p or active.startswith(p + "/"):
+                page_title = it["label"]
+                break
     ctx = {
         "request": request,
         "admin": user,
-        "menu": menu_for(user),
+        "menu": menu,
         "csrf_token": csrf,
         "flash": flash,
         "active_path": request.url.path,
+        "unread_notifications": unread,
+        "palette_nav": palette_nav,
+        "page_title": page_title,
     }
     if context:
         ctx.update(context)

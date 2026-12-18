@@ -1,0 +1,65 @@
+{# overlays.html — modal (caller), drawer (caller), confirm_dialog, toast.
+   Focus/Esc behaviour static/js/overlays.js deta hai. #}
+
+{% macro modal(id, title='', size='') %}
+<div class="modal" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title">
+  <div class="modal-scrim" data-close></div>
+  <div class="modal-panel"{% if size %} data-size="{{ size }}"{% endif %}>
+    {% if title %}
+    <div class="modal-head">
+      <span class="modal-title" id="{{ id }}-title">{{ title }}</span>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    {% endif %}
+    {{ caller() }}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro drawer(id, title='') %}
+<div class="drawer" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title">
+  <div class="drawer-head">
+    <span class="modal-title" id="{{ id }}-title">{{ title }}</span>
+    <button class="icon-btn" type="button" data-close aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    {{ caller() }}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro confirm_dialog(id, title, message, action, submit_label='Confirm', method='post') %}
+<div class="modal" id="{{ id }}" role="alertdialog" aria-modal="true" aria-labelledby="{{ id }}-title">
+  <div class="modal-scrim" data-close></div>
+  <div class="modal-panel">
+    <div class="modal-head">
+      <span class="modal-title" id="{{ id }}-title">{{ title }}</span>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <form method="{{ method }}" action="{{ action }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="modal-body">{{ message }}</div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
+        <button class="btn btn-danger" type="submit">{{ submit_label }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro toast(message, category='info') %}
+<div class="toast {{ 'warning' if category == 'warn' else category }}" role="status">
+  <svg class="icon toast-icon" aria-hidden="true">
+    <use href="#i-{% if category == 'success' %}circle-check{% elif category in ('error', 'warn') %}triangle-alert{% else %}info{% endif %}"></use>
+  </svg>
+  <span>{{ message }}</span>
+  <button class="toast-close" type="button" data-toast-dismiss aria-label="Dismiss">&times;</button>
+</div>
+{% endmacro %}

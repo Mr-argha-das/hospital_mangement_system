@@ -5,7 +5,7 @@
    cells[i] = str | {href,label} (dict = link, autoescape ke saath).
    action = {label, url, method?, confirm?, status?} — POST mini-form. #}
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import filter_bar, pagination, csrf_input %}
+{% from "admin/_macros.html" import filter_bar, pagination, csrf_input with context %}
 {% block title %}{{ title_text }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title_text }}{% endblock %}
 {% block head %}

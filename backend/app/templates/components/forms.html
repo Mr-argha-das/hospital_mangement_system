@@ -1,0 +1,85 @@
+{# forms.html — form_field, select, toggle, checkbox_group, file_upload,
+   csrf_input. Sab labels/inputs accessible (label-for, aria-describedby). #}
+
+{% macro csrf_input() %}
+<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+{% endmacro %}
+
+{% macro form_field(name, label, value='', type='text', required=false, placeholder='', hint='', error='', autocomplete='') %}
+<div class="field{% if error %} invalid{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
+  <input type="{{ type }}" id="{{ name }}" name="{{ name }}"
+         value="{{ value }}"{% if required %} required{% endif %}
+         placeholder="{{ placeholder }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}
+         {% if error %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+  {% if hint %}<span class="hint" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
+  {% if error %}<span class="error" id="{{ name }}-error">{{ error }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro select(name, label, options, selected='', required=false, hint='', error='', placeholder='Select…') %}
+<div class="field{% if error %} invalid{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
+  <select id="{{ name }}" name="{{ name }}"{% if required %} required{% endif %}
+          {% if error %} aria-invalid="true"{% endif %}>
+    <option value="">{{ placeholder }}</option>
+    {% for opt in options %}
+    {% if opt is mapping %}
+    <option value="{{ opt.value }}" {% if opt.value == selected %}selected{% endif %}>{{ opt.label }}</option>
+    {% else %}
+    <option value="{{ opt }}" {% if opt == selected %}selected{% endif %}>{{ opt }}</option>
+    {% endif %}
+    {% endfor %}
+  </select>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+  {% if error %}<span class="error">{{ error }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro toggle(name, label, checked=false, hint='') %}
+<div class="field">
+  <label class="toggle">
+    <input type="checkbox" id="{{ name }}" name="{{ name }}" value="1"{% if checked %} checked{% endif %}>
+    <span class="toggle-track" aria-hidden="true"></span>
+    <span class="toggle-label">{{ label }}</span>
+  </label>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro checkbox_group(name, label, options, selected=[], hint='') %}
+<fieldset class="fieldset field">
+  <legend>{{ label }}</legend>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+  <div class="check-group">
+    {% for opt in options %}
+    {% if opt is mapping %}
+    <label class="check-item"><input type="checkbox" name="{{ name }}" value="{{ opt.value }}"
+      {% if opt.value in selected %} checked{% endif %}> {{ opt.label }}</label>
+    {% else %}
+    <label class="check-item"><input type="checkbox" name="{{ name }}" value="{{ opt }}"
+      {% if opt in selected %} checked{% endif %}> {{ opt }}</label>
+    {% endif %}
+    {% endfor %}
+  </div>
+</fieldset>
+{% endmacro %}
+
+{% macro file_upload(name, label='Upload file', accept='', hint='') %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <div class="file-drop" data-file-drop>
+    <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+    Drag &amp; drop or click to browse
+    {% if hint %}<br><span class="hint">{{ hint }}</span>{% endif %}
+    <input type="file" id="{{ name }}" name="{{ name }}"{% if accept %} accept="{{ accept }}"{% endif %}>
+  </div>
+  <div class="file-preview" data-file-preview>
+    <img alt="" data-file-img>
+    <span data-file-name></span>
+    <button class="icon-btn" type="button" data-file-clear aria-label="Remove file">
+      <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+    </button>
+  </div>
+</div>
+{% endmacro %}

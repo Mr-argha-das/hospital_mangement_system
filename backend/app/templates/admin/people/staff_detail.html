@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import form_field, csrf_input %}
+{% from "admin/_macros.html" import form_field, csrf_input with context %}
 {% block title %}{{ member.name or member.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}
 <a href="/admin">Home</a> <span>/</span> <a href="/admin/staff">Staff</a> <span>/</span> {{ member.name or member.phone }}

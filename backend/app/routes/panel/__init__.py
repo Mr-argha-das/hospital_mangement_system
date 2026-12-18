@@ -28,6 +28,7 @@ from app.routes.panel import patients as _patients
 from app.routes.panel import payments as _payments
 from app.routes.panel import relatives as _relatives
 from app.routes.panel import salary as _salary
+from app.routes.panel import search as _search
 from app.routes.panel import staff as _staff
 from app.routes.panel import users as _users
 from app.services.panel_auth import csrf_guard
@@ -57,3 +58,4 @@ router.include_router(_ops_masters.router_medicine)
 router.include_router(_notifications.router)
 router.include_router(_exports.router)
 router.include_router(_visits.router)
+router.include_router(_search.router)

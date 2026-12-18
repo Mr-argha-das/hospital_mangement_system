@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import pagination, filter_bar, form_field, csrf_input %}
+{% block title %}{{ title }} — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }} <span class="muted">({{ total }})</span></h1>
+
+{# create card — common fields per kind #}
+<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;">
+  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">+ Create {{ title|lower|replace('s','') }}</summary>
+  <form method="post" action="/admin/{{ path.split('/')[-1] }}/create" style="margin-top:.8rem; max-width:520px;">
+    {{ csrf_input() }}
+    <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+      {{ form_field("phone", "Phone *", type="tel", required=true, placeholder="10-digit") }}
+      {{ form_field("name", "Name *", required=true) }}
+      {% if create_kind == "patient" %}
+        {{ form_field("age", "Age", type="number") }}
+        <label class="field"><span>Gender</span>
+          <select name="gender"><option value="">—</option><option>MALE</option><option>FEMALE</option><option>OTHER</option></select>
+        </label>
+      {% elif create_kind == "doctor" %}
+        {{ form_field("specialization", "Specialization", placeholder="General Medicine") }}
+        {{ form_field("qualification", "Qualification") }}
+        {{ form_field("experience", "Experience", placeholder="8 years") }}
+      {% elif create_kind == "staff" %}
+        {{ form_field("designation", "Designation") }}
+        {{ form_field("department", "Department") }}
+      {% endif %}
+    </div>
+    {% if create_kind == "patient" %}
+      <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+        {{ form_field("address", "Address") }}
+        {{ form_field("diagnosis", "Diagnosis") }}
+      </div>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">Create</button>
+  </form>
+</details>
+
+{{ filter_bar(path, [{"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone ya name"}]) }}
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        {% for _key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if rows %}
+      {% for r in rows %}
+      <tr>
+        {% for key, _label in columns %}<td>{{ r[key] }}</td>{% endfor %}
+        <td><a class="btn btn-sm btn-ghost" href="{{ path }}/{{ r.id }}">View</a></td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="{{ columns|length + 1 }}">Koi record nahi mila.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, page_size, total, path) }}
+{% endblock %}

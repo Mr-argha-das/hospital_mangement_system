@@ -1,0 +1,48 @@
+{# Base layout — sidebar + topbar + flash + breadcrumbs. Autoescape ON. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WeCare Admin{% endblock %}</title>
+  <link rel="stylesheet" href="/static/admin.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block shell %}
+<aside class="sidebar" aria-label="Main navigation">
+  <div class="brand">WeCare <span>HMS</span></div>
+  {% for section, items in menu %}
+  <div class="nav-section">
+    <div class="nav-title">{{ section }}</div>
+    {% for item in items %}
+    <a class="nav-link{% if active_path == item.path or (item.path != '/admin' and active_path.startswith(item.path)) %} active{% endif %}"
+       href="{{ item.path }}">{{ item.label }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</aside>
+<div class="page">
+  <header class="topbar">
+    <button class="menu-toggle" type="button" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu">☰</button>
+    <div class="crumbs">{% block breadcrumbs %}<a href="/admin">Home</a>{% endblock %}</div>
+    <div class="topbar-right">
+      <span class="who">{{ admin.name if admin and admin.name else (admin.phone if admin else '') }}</span>
+      <form method="post" action="/admin/logout" class="inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button class="btn btn-ghost" type="submit">Logout</button>
+      </form>
+    </div>
+  </header>
+  {% if flash %}
+  <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}</div>
+  {% endif %}
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+<script src="/static/admin.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

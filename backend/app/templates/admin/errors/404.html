@@ -1,0 +1,10 @@
+{% extends "admin/base.html" %}
+{% block title %}404 — Not Found{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">404</div>
+  <h1>Page Nahi Mili</h1>
+  <p class="muted">{{ detail or 'Ye page exist nahi karta.' }}</p>
+  <a class="btn btn-primary" href="/admin">Wapas Dashboard par</a>
+</div>
+{% endblock %}

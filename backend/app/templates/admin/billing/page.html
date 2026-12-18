@@ -1,0 +1,100 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import pagination, filter_bar, form_field, csrf_input %}
+{% block title %}Billing — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Billing{% endblock %}
+{% block content %}
+<h1>Billing <span class="muted">({{ total }})</span></h1>
+
+<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;" open>
+  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">+ Generate bill</summary>
+  <form method="post" action="/admin/billing/generate" style="margin-top:.8rem; max-width:760px;">
+    {{ csrf_input() }}
+    <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+      <label class="field"><span>Patient *</span>
+        <select name="patient_id" required>
+          <option value="">— choose —</option>
+          {% for p in patients %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>Mode</span>
+        <select name="mode">
+          <option value="items">Items (manual)</option>
+          <option value="duty">Duty-days (attendance × price)</option>
+        </select>
+      </label>
+      <label class="field"><span>Period from *</span><input type="date" name="period_from" required></label>
+      <label class="field"><span>Period to *</span><input type="date" name="period_to" required></label>
+    </div>
+    <fieldset style="border:1px solid var(--border); border-radius:8px; padding:.6rem">
+      <legend style="font-size:.85rem; color:var(--secondary)">Items (₹ — max 3)</legend>
+      {% for i in [1, 2, 3] %}
+      <div style="display:flex; gap:.5rem; margin-bottom:.4rem">
+        <input name="item{{ i }}_desc" placeholder="Description" aria-label="Item {{ i }} description" style="flex:2">
+        <input name="item{{ i }}_qty" type="number" step="0.5" min="0" placeholder="Qty" aria-label="Item {{ i }} qty" style="width:80px">
+        <input name="item{{ i }}_rate" type="number" step="0.01" min="0" placeholder="Rate ₹" aria-label="Item {{ i }} rate" style="width:110px">
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div style="display:flex; gap:.6rem; flex-wrap:wrap; margin-top:.6rem">
+      {{ form_field("discount", "Discount ₹", type="number", placeholder="0") }}
+      {{ form_field("tax", "Tax ₹", type="number", placeholder="0") }}
+    </div>
+    <button class="btn btn-primary" type="submit">Generate (DRAFT)</button>
+  </form>
+</details>
+
+{% set fields = [
+  {"name": "status", "label": "Status", "type": "select", "value": status,
+   "options": ["DRAFT", "UNPAID", "PAID"]},
+  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "bill no / patient"}
+] %}
+{{ filter_bar("/admin/billing", fields) }}
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>Bill no</th><th>Patient</th><th>Total ₹</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% if rows %}
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.bill_no }}</td>
+        <td>{{ r.patient }}</td>
+        <td><b>{{ "%.2f"|format(r.total) }}</b></td>
+        <td>{{ r.status }}</td>
+        <td>{{ r.created }}</td>
+        <td>
+          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
+            {% if r.status == "DRAFT" %}
+            <form method="post" action="/admin/billing/{{ r.id }}/finalize" class="inline"
+                  data-confirm="Finalize this bill? Uske baad edit nahi hoga.">
+              {{ csrf_input() }}
+              <button class="btn btn-sm" type="submit">Finalize</button>
+            </form>
+            {% endif %}
+            {% if r.status == "UNPAID" %}
+            <form method="post" action="/admin/billing/{{ r.id }}/mark-paid" class="inline">
+              {{ csrf_input() }}
+              <select name="mode" aria-label="Payment mode">
+                <option value="cash">cash</option>
+                <option value="upi">upi</option>
+                <option value="bank">bank</option>
+              </select>
+              <input name="reference" placeholder="ref" style="width:90px" aria-label="Reference">
+              <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
+            </form>
+            {% endif %}
+            <a class="btn btn-sm btn-ghost" href="/admin/billing/{{ r.id }}/pdf">PDF</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><td class="empty" colspan="6">Koi bill nahi mila.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, page_size, total, "/admin/billing") }}
+{% endblock %}

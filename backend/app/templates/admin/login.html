@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% block title %}Login — WeCare Admin{% endblock %}
+{% block shell %}
+<div class="login-wrap">
+  <form class="card login-card" method="post" action="/admin/login">
+    <h1>WeCare <span>HMS</span></h1>
+    <p class="muted">Admin Panel</p>
+    {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+    <label class="field">
+      <span>Phone *</span>
+      <input type="tel" name="phone" required autocomplete="username" placeholder="9000000001">
+    </label>
+    <label class="field">
+      <span>Password *</span>
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  </form>
+</div>
+{% endblock %}

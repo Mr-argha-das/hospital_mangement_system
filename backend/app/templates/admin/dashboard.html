@@ -1,0 +1,37 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, pagination %}
+{% block title %}Dashboard — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="stat-grid">
+  <a class="stat-card" href="/admin/nurses">
+    <span class="stat-num">{{ counts.active_nurses }}</span>
+    <span class="stat-label">Active Nurses</span>
+  </a>
+  <a class="stat-card" href="/admin/nurses/pending">
+    <span class="stat-num">{{ counts.pending_approvals }}</span>
+    <span class="stat-label">Pending Approvals</span>
+  </a>
+  <a class="stat-card" href="/admin/patients">
+    <span class="stat-num">{{ counts.patients }}</span>
+    <span class="stat-label">Patients</span>
+  </a>
+  <a class="stat-card" href="/admin/attendance">
+    <span class="stat-num">{{ counts.attendance_today }}</span>
+    <span class="stat-label">Attendance Today</span>
+  </a>
+  <a class="stat-card" href="/admin/sos">
+    <span class="stat-num">{{ counts.open_sos }}</span>
+    <span class="stat-label">Open SOS</span>
+  </a>
+  <a class="stat-card" href="/admin/billing">
+    <span class="stat-num">{{ counts.unpaid_bills }}</span>
+    <span class="stat-label">Unpaid Bills</span>
+  </a>
+</div>
+
+<h2>Recent Events</h2>
+{{ table(['When', 'Admin', 'Action', 'Module', 'Summary'], event_rows) }}
+{% endblock %}

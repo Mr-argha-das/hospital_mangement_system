@@ -1,0 +1,84 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import table, form_field, csrf_input %}
+{% block title %}{{ profile.name or owner.phone }} — WeCare Admin{% endblock %}
+{% block breadcrumbs %}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/patients">Patients</a> <span>/</span> {{ profile.name or owner.phone }}
+{% endblock %}
+{% block content %}
+<h1>{{ profile.name or owner.phone }}
+  {% if not owner.is_active %}<span class="badge badge-bad">DEACTIVATED</span>{% endif %}
+</h1>
+
+<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
+  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
+    <h2 style="margin-top:0">Edit Profile</h2>
+    <form method="post" action="/admin/patients/{{ owner.id }}/update">
+      {{ csrf_input() }}
+      {{ form_field("name", "Name *", value=profile.name or owner.name, required=true) }}
+      <div style="display:flex; gap:.6rem;">
+        {{ form_field("age", "Age", value=profile.age if profile.age is not none else "", type="number") }}
+        <label class="field"><span>Gender</span>
+          <select name="gender">
+            {% for g in ["", "MALE", "FEMALE", "OTHER"] %}
+            <option value="{{ g }}" {% if profile.gender == g %}selected{% endif %}>{{ g or "—" }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {{ form_field("address", "Address", value=profile.address or "") }}
+      {{ form_field("diagnosis", "Diagnosis", value=profile.diagnosis or "") }}
+      <button class="btn btn-primary" type="submit">Save</button>
+    </form>
+    <form method="post" action="/admin/patients/{{ owner.id }}/toggle" class="inline"
+          style="margin-top:.8rem"
+          data-confirm="{{ 'Deactivate this patient? App login band ho jayega.' if owner.is_active else 'Activate this patient?' }}">
+      {{ csrf_input() }}
+      <button class="btn {{ 'btn-danger' if owner.is_active else '' }}" type="submit">
+        {{ "Deactivate" if owner.is_active else "Activate" }}
+      </button>
+    </form>
+  </div>
+
+  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
+    <h2 style="margin-top:0">Assign Nurse (duty)</h2>
+    <form method="post" action="/admin/patients/{{ owner.id }}/assign-nurse">
+      {{ csrf_input() }}
+      <label class="field"><span>Nurse *</span>
+        <select name="nurse_id" required>
+          <option value="">— choose —</option>
+          {% for n in nurses %}<option value="{{ n.id }}">{{ n.name or "Nurse" }} — {{ n.phone }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>Shift *</span>
+        <select name="shift" required><option>DAY</option><option>NIGHT</option><option>24_HOURS</option></select>
+      </label>
+      <label class="field"><span>Care role *</span>
+        <select name="care_role" required><option>NURSING</option><option>CARETAKER</option><option>BABY_CARETAKER</option></select>
+      </label>
+      <div style="display:flex; gap:.6rem;">
+        {{ form_field("price_rupees", "Price/day (₹) *", type="number", required=true, placeholder="1000") }}
+        {{ form_field("duration_days", "Days", type="number", placeholder="30") }}
+      </div>
+      <button class="btn btn-primary" type="submit">Assign Nurse</button>
+    </form>
+
+    <h2>Assign Doctor</h2>
+    <form method="post" action="/admin/patients/{{ owner.id }}/assign-doctor">
+      {{ csrf_input() }}
+      <label class="field"><span>Doctor *</span>
+        <select name="doctor_id" required>
+          <option value="">— choose —</option>
+          {% for d in doctors %}<option value="{{ d.id }}">{{ d.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn" type="submit">Assign Doctor</button>
+    </form>
+  </div>
+</div>
+
+<h2>Duties (nurses)</h2>
+{{ table(["Nurse", "Shift", "Care role", "Price/day (₹)", "Active"], duty_rows) }}
+
+<h2>Doctor Visits</h2>
+{{ table(["Doctor", "Status", "Started"], visit_rows) }}
+{% endblock %}

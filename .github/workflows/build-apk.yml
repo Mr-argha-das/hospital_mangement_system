@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - arena/06176d25-hospital-mangement-system
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.32.x" # ships Dart3.8 — matches pubspec `dart: ^3.8.0`
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (report only — build/tests are the gate)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run tests
+        run: flutter test
+
+      # Platform scaffolding is not committed (repo stays lean) — generate
+      # the Android project here. App runs without google-services.json:
+      # Firebase init is try/catch-guarded in lib/main.dart (pushes off).
+      - name: Generate Android project (if missing)
+        run: |
+          if [ ! -d android ]; then
+            flutter create . --org in.wecare --project-name wecare_newapp --platforms android
+          fi
+          # Friendly launcher label
+          sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
+            android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeCare-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

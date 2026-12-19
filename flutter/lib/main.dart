@@ -14,7 +14,7 @@ Future<void> main() async {
     await Firebase.initializeApp();
     await NotificationService.instance.init();
   } catch (_) {
-    // Firebase config (google-services.json) missing ho to app chalega —
+    // Firebase config (google-services.json) missing — the app still runs —
     // pushes are simply skipped (spec: not fatal in dev).
   }
   runApp(const ProviderScope(child: WeCareApp()));
@@ -37,7 +37,7 @@ class WeCareApp extends StatelessWidget {
   }
 }
 
-/// RouteTracker update karne ka observer.
+/// Navigator observer that updates RouteTracker.
 class RouteObserverInjector extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previous) {

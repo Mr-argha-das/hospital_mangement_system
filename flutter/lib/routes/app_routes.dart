@@ -1,4 +1,4 @@
-/// Route table — nav.dart re-export karta hai (single source).
+/// Route table — re-exported by nav.dart (single source).
 import 'package:flutter/material.dart';
 
 import 'package:wecare_newapp/core/bootstrap/role_home.dart';

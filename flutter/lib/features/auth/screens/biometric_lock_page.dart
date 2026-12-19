@@ -1,4 +1,4 @@
-/// Biometric lock screen — app foreground par (account toggle ON ho to)
+/// Biometric lock screen — on app foreground (when the account toggle is ON)
 /// authenticate; on failure go to login (session is NOT cleared here).
 import 'package:flutter/material.dart';
 

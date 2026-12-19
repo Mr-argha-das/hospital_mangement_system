@@ -57,7 +57,7 @@ class NotificationService {
     }
   }
 
-  /// Current FCM token (inbox login ke baad register karta hai — init
+  /// Current FCM token (registered when the inbox opens post-login — at init
   /// there is no auth at init time, so that POST used to get401).
   Future<String?> token() async {
     try {

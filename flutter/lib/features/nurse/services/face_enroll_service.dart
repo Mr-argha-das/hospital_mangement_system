@@ -1,7 +1,7 @@
 /// Face enrollment service — exactly6 poses via camera →
 /// POST /nurse/face/enroll {images:[dataURI×6]}.
-/// Raw photos device par sirf session memory me; server sirf embeddings
-/// store karta hai (contract).
+/// Raw photos stay in device session memory only; the server stores only
+/// embeddings (contract).
 import 'dart:convert';
 import 'dart:io';
 

@@ -1,5 +1,5 @@
-/// Delete account — confirm + POST (NO body). Server {detail} return karta
-/// hai; session clear -> login.
+/// Delete account — confirm + POST (NO body). Server returns {detail};
+/// session cleared -> login.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

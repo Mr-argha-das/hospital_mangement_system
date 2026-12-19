@@ -1,5 +1,5 @@
-/// Login — phone + password (ya OTP link). Wrong password = HTTP401 jo
-/// ApiClient login-screen par skip karta hai (401 handler test covered).
+/// Login — phone + password (or OTP link). Wrong password = HTTP401 which
+/// ApiClient skips on the login screen (401 handler covered by tests).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

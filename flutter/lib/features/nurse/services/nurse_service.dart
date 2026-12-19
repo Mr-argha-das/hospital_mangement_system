@@ -156,7 +156,7 @@ class NurseService {
     return _mapList(j, 'salaries', SalaryRecord.fromJson);
   }
 
-  /// amount = PAISE (UI ₹ ×100 bhejta hai).
+  /// amount = PAISE (UI sends ₹ ×100).
   Future<Map<String, dynamic>> advanceRequest(int amountPaise) =>
       ApiClient.post('/nurse/salary/advance-request',
           body: {'amount': amountPaise});
@@ -183,7 +183,7 @@ class NurseService {
 
 /// File -> data URI (spec: docs/photos `data:image/...;base64,...`).
 /// NOTE: server has no UPLOAD endpoint (Open Question) — PUT
-/// self-signup/update isi format me accept karta hai.
+/// self-signup/update accepts this format.
 Future<String> fileToDataUri(File file) async {
   final bytes = await file.readAsBytes();
   final ext = file.path.split('.').last.toLowerCase();

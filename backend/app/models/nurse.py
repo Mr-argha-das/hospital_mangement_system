@@ -16,6 +16,8 @@ from mongoengine import (
     StringField,
 )
 
+from app.models.import_fields import LegacyImport
+
 from app.models.user import User
 
 # --- allowed values (prompt diye gaye hain) ---
@@ -38,7 +40,7 @@ class BankDetails(EmbeddedDocument):
     upi_id = StringField()
 
 
-class NurseProfile(Document):
+class NurseProfile(LegacyImport):
     """Nurse ka extended profile — self-signup se banta hai, admin APPROVED karta hai.
 
     Bank details sirf detail-view mein jaati hain (masked), list endpoints mein kabhi nahi.
@@ -81,7 +83,7 @@ class NurseProfile(Document):
     }
 
 
-class NurseDuty(Document):
+class NurseDuty(LegacyImport):
     """Patient par assigned duty — check-in/out isi par lagta hai."""
 
     nurse = ReferenceField(User, required=True)
@@ -112,7 +114,7 @@ class NurseDuty(Document):
     }
 
 
-class NurseVisit(Document):
+class NurseVisit(LegacyImport):
     """Nurse ki duty ke dauran ki visit (start/complete)."""
 
     nurse = ReferenceField(User, required=True)
@@ -141,7 +143,7 @@ class NurseLiveLocation(Document):
     meta = {"collection": "nurse_live_locations", "indexes": [{"fields": ["nurse"], "unique": True}]}
 
 
-class NurseConsent(Document):
+class NurseConsent(LegacyImport):
     """Nurse consent form — sign hota hai nurse se, admin verify karta hai.
     PHASE 4: signed consent ki PDF uploads/consents/ mein banti hai
     (pdf_path + pdf_sha256 store hote hain)."""
@@ -165,7 +167,7 @@ class NurseConsent(Document):
     meta = {"collection": "nurse_consents", "indexes": [{"fields": ["nurse"], "unique": True}]}
 
 
-class NurseSalary(Document):
+class NurseSalary(LegacyImport):
     """Monthly salary record — admin generate karta hai (idempotent nurse+month),
     payslip PDF isi se banti hai. SAAARA PAISA INTEGER PAISE mein (rule 5).
 
@@ -207,7 +209,7 @@ class NurseFaceTemplate(Document):
     }
 
 
-class NurseAttendance(Document):
+class NurseAttendance(LegacyImport):
     """Ek nurse = ek record per date (unique nurse+date).
     method: FACE | MANUAL | BIOMETRIC. GPS/face_score = latest successful punch."""
 

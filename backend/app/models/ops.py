@@ -12,6 +12,8 @@ from mongoengine import (
     StringField,
 )
 
+from app.models.import_fields import LegacyImport
+
 from app.models.user import User
 
 
@@ -35,7 +37,7 @@ class Medicine(Document):
     meta = {"collection": "medicines"}
 
 
-class Lead(Document):
+class Lead(LegacyImport):
     """Lead (enquiry) master — Phase 5 panel CRUD. HARD DELETE allowed
     (spec: hard delete sirf medicine/leads) + audit. Fields OQ — spec mein
     naam prescribed nahi the; minimal practical set:
@@ -54,7 +56,7 @@ class Lead(Document):
     meta = {"collection": "leads", "indexes": [{"fields": ["phone"]}]}
 
 
-class Equipment(Document):
+class Equipment(LegacyImport):
     """Equipment master — Phase 5 panel CRUD (soft workflow: status change,
     koi hard delete nahi). Status workflow spec se: AVAILABLE -> IN_USE ->
     MAINTENANCE -> RETIRED (free transitions, OQ)."""
@@ -100,7 +102,7 @@ class SOSAlert(Document):
     meta = {"collection": "sos_alerts", "indexes": [{"fields": ["user", "created_at"]}]}
 
 
-class Notification(Document):
+class Notification(LegacyImport):
     """In-app notification (FCM push alag — fcm_service)."""
 
     user = ReferenceField(User, required=True)

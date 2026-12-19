@@ -175,7 +175,9 @@ def nurse_detail(request: Request, nurse_id: str, user: User = Depends(module_gu
 
     patients = [
         {"id": str(p.id), "name": p.name or p.user.phone}
-        for p in PatientProfile.objects().order_by("name").limit(500)
+        # closed patients assign-duty picker mein NAHI (spec)
+        for p in PatientProfile.objects(status__ne="CLOSED")
+            .order_by("name").limit(500)
     ]
     # Jinja macro-arg comprehension nahi chalta — rows Python mein banao
     duty_rows = [

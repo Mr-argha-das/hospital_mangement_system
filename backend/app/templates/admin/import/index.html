@@ -1,0 +1,94 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf_input with context %}
+{% block title %}Data Import — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Data Import{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Data Import</h1>
+    <p class="muted">Excel (.xlsx) se nurses, patients, doctors, leads aur
+    related records bulk mein import karein — preview ke baad, safely.</p>
+  </div>
+</div>
+
+{% if running %}
+<div class="flash flash-warn">Ek import abhi chal raha hai — naya upload
+ruka hai. Uske khatam hone ka wait karein.</div>
+{% endif %}
+
+<div class="row">
+  <div class="col">
+    <div class="card">
+      <div class="card-head"><div class="card-title">1 · Upload workbook</div></div>
+      <form method="post" action="/admin/import/upload" enctype="multipart/form-data">
+        {{ csrf_input() }}
+        <p class="muted">Sirf <b>.xlsx</b> (max {{ max_mb }} MB).
+        Macros (.xlsm) allowed nahi hain.</p>
+        <p><input type="file" name="file" accept=".xlsx" required></p>
+        <button class="btn btn-primary" type="submit" {% if running %}disabled{% endif %}>
+          Upload &amp; preview
+        </button>
+      </form>
+      <div class="card-foot">
+        <b>Pehli baar?</b> Bulk-add templates:
+        <a href="/admin/import/template/nurses.xlsx">Nurses</a> ·
+        <a href="/admin/import/template/patients.xlsx">Patients</a> ·
+        <a href="/admin/import/template/doctors.xlsx">Doctors</a> ·
+        <a href="/admin/import/template/leads.xlsx">Leads</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">Safety notes</div></div>
+      <ul class="muted">
+        <li>Import se pehle <b>database ka backup</b> lein
+            (db-backup instructions dekhein).</li>
+        <li>Re-upload safe hai — same file dobara par <b>0 naye records</b>.</li>
+        <li>Imported users ka password nahi hota — login <b>phone + OTP</b> se.</li>
+        <li>Workbook mein personal data hai (Aadhaar, bank, health) —
+            import ke baad file email/chat se delete karein.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Import history</div></div>
+      {% if batches %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>File</th><th>By</th><th>When</th>
+                <th>Created</th><th>Errors</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for b in batches %}
+            <tr>
+              <td>{{ b.file_name }}</td>
+              <td>{{ b.created_by }}</td>
+              <td>{{ b.created_at }}</td>
+              <td>{{ b.created }}</td>
+              <td>{{ b.errors }}</td>
+              <td>
+                {% if b.status == 'DONE' %}<span class="badge badge-success">Done</span>
+                {% elif b.status == 'RUNNING' %}<span class="badge badge-info">Running</span>
+                {% elif b.status == 'FAILED' %}<span class="badge badge-danger">Failed</span>
+                {% elif b.status == 'ROLLED_BACK' %}<span class="badge badge-neutral">Rolled back</span>
+                {% else %}<span class="badge badge-neutral">{{ b.status }}</span>{% endif %}
+              </td>
+              <td><a class="btn btn-ghost btn-sm" href="/admin/import/{{ b.id }}">View report</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">↑</div>
+        <p>Abhi tak koi import nahi hua.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

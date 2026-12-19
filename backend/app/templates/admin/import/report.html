@@ -1,0 +1,128 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf_input with context %}
+{% block title %}Import report — WeCare Admin{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span>
+<a href="/admin/import">Data Import</a> <span>/</span> Report{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Import report</h1>
+    <p class="muted">File: <b>{{ batch.file_name }}</b> (hash {{ batch.hash12 }}…)
+      · by {{ batch.created_by }} · {{ batch.started_at }} → {{ batch.finished_at }}</p>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Import steps">
+  <span class="tab">1 · Upload ✓</span>
+  <span class="tab">2 · Detect ✓</span>
+  <span class="tab">3 · Preview ✓</span>
+  <span class="tab">4 · Confirm ✓</span>
+  <span class="tab active">5 · Report</span>
+</nav>
+
+{% if batch.status == 'RUNNING' or batch.status == 'QUEUED' %}
+<div class="flash flash-info" id="run-banner">
+  Import chal raha hai… (progress har 2 second update hota hai)
+</div>
+{% elif batch.status == 'DONE' %}
+<div class="flash flash-success">Import complete.</div>
+{% elif batch.status == 'FAILED' %}
+<div class="flash flash-error">
+  Import FAILED{% if batch.failed_position %} at <b>{{ batch.failed_position }}</b>{% endif %}.
+  {% if batch.error_message %}{{ batch.error_message }}.{% endif %}
+  Rollback available hai.
+</div>
+{% elif batch.status == 'ROLLED_BACK' %}
+<div class="flash flash-warn">Is batch ka rollback ho chuka hai — iske
+banaye sab documents delete kar diye gaye.</div>
+{% endif %}
+
+<div class="row">
+  <div class="col"><div class="card">
+    <div class="card-head"><div class="card-title">Summary</div></div>
+    <div class="row">
+      <div class="col"><span class="badge badge-success">Created {{ batch.created }}</span></div>
+      <div class="col"><span class="badge badge-info">Merged {{ batch.merged }}</span></div>
+      <div class="col"><span class="badge badge-neutral">Skipped {{ batch.skipped }}</span></div>
+      <div class="col"><span class="badge badge-warning">Warnings {{ batch.warnings }}</span></div>
+      <div class="col"><span class="badge badge-danger">Errors {{ batch.errors }}</span></div>
+    </div>
+    <p class="muted">Include closed patients:
+      <b>{{ 'ON' if batch.include_closed else 'OFF' }}</b>
+      {% if not batch.include_closed %}— closed patients skip hue.{% endif %}
+    </p>
+    {% if batch.status == 'DONE' or batch.status == 'FAILED' %}
+    <div class="card-foot">
+      {% if report_exists %}
+      <a class="btn btn-secondary" href="/admin/import/{{ batch.id }}/report.csv">
+        ⬇ Full report (CSV)</a>
+      {% else %}
+      <span class="muted">Report file ab available nahi (7 din ke baad delete).</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div></div>
+
+  <div class="col"><div class="card">
+    <div class="card-head"><div class="card-title">Actions</div></div>
+    {% if can_rollback %}
+    <form method="post" action="/admin/import/{{ batch.id }}/rollback"
+          onsubmit="return confirm('Sirf is batch ke banaye documents delete honge. Rollback karein?');">
+      {{ csrf_input() }}
+      <button class="btn btn-danger" type="submit">Rollback</button>
+    </form>
+    <p class="muted">Rollback sirf <b>created</b> documents delete karta hai
+      (merged/updated nahi). Agar nayi live data in documents par depend
+      karti hai to rollback rok diya jayega.</p>
+    {% elif batch.status == 'ROLLED_BACK' %}
+    <span class="muted">Rollback ho chuka hai.</span>
+    {% else %}
+    <span class="muted">Rollback sirf DONE/FAILED batch par available hai.</span>
+    {% endif %}
+  </div></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="card-title">Per-sheet counters</div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Sheet</th><th>Create</th><th>Merge</th><th>Skip</th>
+        <th>Error</th><th>Warning</th></tr></thead>
+      <tbody>
+        {% for c in counters %}
+        <tr>
+          <td><b>{{ c.sheet }}</b></td>
+          <td>{{ c.create }}</td><td>{{ c.merge }}</td><td>{{ c.skip }}</td>
+          <td>{{ c.error }}</td><td>{{ c.warning }}</td>
+        </tr>
+        {% endfor %}
+        {% if not counters %}
+        <tr><td colspan="6" class="muted">Abhi counters nahi aaye (running?).</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if batch.status == 'RUNNING' %}
+<script>
+(function () {
+  var tries = 0;
+  var t = setInterval(function () {
+    tries += 1;
+    fetch("/admin/import/{{ batch.id }}/progress", {credentials: "same-origin"})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.status === "DONE" || d.status === "FAILED" ||
+            d.status === "ROLLED_BACK") {
+          clearInterval(t);
+          location.reload();
+        }
+      })
+      .catch(function () {});
+    if (tries > 300) clearInterval(t);   // 10 min max
+  }, 2000);
+})();
+</script>
+{% endif %}
+{% endblock %}

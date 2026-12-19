@@ -1892,3 +1892,22 @@ td.empty {
 .stat-delta.down.bad {
   color: var(--success);
 }
+
+/* ---- Patient list: inline tri-state status form (table rows) ---------- */
+.row-status-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-status-form select {
+  font-size: var(--fs-xs);
+  padding: 5px 8px;
+  border: 1px solid var(--input-border, #dce6e2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-900);
+  max-width: 130px;
+}
+.row-status-form .btn {
+  flex: none;
+}

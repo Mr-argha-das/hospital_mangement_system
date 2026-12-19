@@ -29,7 +29,10 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
     except ValueError:
         page, page_size = 1, svc.PAGE_SIZE_DEFAULT
     q = request.query_params.get("q") or None
-    rows, total = svc.list_patients(q, page, page_size)
+    status = request.query_params.get("status") or None
+    if status is not None and status not in ("OPEN", "CLOSED", "BLOCKED"):
+        raise HTTPException(status_code=400, detail="Invalid status filter")
+    rows, total = svc.list_patients(q, page, page_size, status=status)
     return render_panel(
         request, "admin/people/list.html",
         {
@@ -42,6 +45,8 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
             "path": "/admin/patients",
             "q": q or "",
             "create_kind": "patient",
+            "status_filter": status,
+            "status_counts": svc.patient_status_counts(q),
         },
         admin=user,
     )
@@ -119,6 +124,20 @@ def patient_toggle(
 ):
     result = svc.toggle_patient(user, request, patient_id)
     return _redirect(f"/admin/patients/{patient_id}", result["detail"])
+
+
+@router.post("/patients/{patient_id}/status")
+async def patient_status_set(
+    request: Request, patient_id: str, user: User = Depends(module_guard),
+):
+    """Tri-state status change — list row aur detail dono se; return_to
+    validated (sirf /admin/ paths) taaki open redirect na bane."""
+    form = dict(await request.form())
+    status = str(form.get("status") or "").strip().upper()
+    result = svc.set_patient_status(user, request, patient_id, status)
+    return_to = str(form.get("return_to") or "")
+    target = return_to if return_to.startswith("/admin/") else "/admin/patients"
+    return _redirect(target, result["detail"])
 
 
 @router.post("/patients/{patient_id}/assign-nurse")

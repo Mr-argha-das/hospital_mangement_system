@@ -22,6 +22,8 @@ from mongoengine import (
     StringField,
 )
 
+from app.models.import_fields import LegacyImport
+
 from app.models.patient import PatientProfile
 from app.models.user import User
 
@@ -43,7 +45,7 @@ class BillItem(EmbeddedDocument):
     amount = IntField(default=0)          # PAISE = qty x rate (rounded)
 
 
-class PatientBill(Document):
+class PatientBill(LegacyImport):
     """Patient ka bill — DRAFT -> UNPAID -> PAID.
     bill_no: WC-YYYYMM-0001 (atomic counter se, count()+1 race nahi)."""
 
@@ -75,7 +77,7 @@ class BillCounter(Document):
 
 
 # ---------------------------------------------------------------- joining fee / payments
-class UserJoiningFees(Document):
+class UserJoiningFees(LegacyImport):
     """Joining-fee order ka record (status CREATED -> PAID)."""
 
     user = ReferenceField(User, required=True)
@@ -88,7 +90,7 @@ class UserJoiningFees(Document):
     meta = {"collection": "user_joining_fees"}
 
 
-class AllPaymentsHistory(Document):
+class AllPaymentsHistory(LegacyImport):
     """Har payment ka history — unique razorpay_payment_id (duplicate webhook/verify
     double-record NAHI kar sakte). create-order par hi `PENDING-{order_id}`
     placeholder hota hai (null-null unique-index trap avoid)."""

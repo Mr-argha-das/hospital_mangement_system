@@ -1,14 +1,15 @@
 """SiteSettings — singleton document: joining fee + company details (PDF headers)."""
 from datetime import datetime, timezone
 
-from mongoengine import DateTimeField, Document, IntField, StringField
+from mongoengine import DateTimeField, IntField, StringField
+from app.models.import_fields import LegacyImport
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class SiteSettings(Document):
+class SiteSettings(LegacyImport):
     """Ek hi document (lazy singleton). joining_fee_amount = INTEGER PAISE.
     Company details bill/payslip/consent PDF ke header mein jate hain.
     Admin edit Phase 5 mein."""

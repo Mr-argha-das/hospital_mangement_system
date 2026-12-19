@@ -6,7 +6,10 @@
 {% endblock %}
 {% block content %}
 <h1>{{ profile.name or owner.phone }}
-  {% if not owner.is_active %}<span class="badge badge-bad">DEACTIVATED</span>{% endif %}
+  {%- set pstatus = profile.status or "OPEN" -%}
+  {% if pstatus == "BLOCKED" or not owner.is_active %}<span class="badge badge-danger">BLOCKED</span>
+  {% elif pstatus == "CLOSED" %}<span class="badge badge-neutral">CLOSED</span>
+  {% else %}<span class="badge badge-success">OPEN</span>{% endif %}
 </h1>
 
 <div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
@@ -29,13 +32,20 @@
       {{ form_field("diagnosis", "Diagnosis", value=profile.diagnosis or "") }}
       <button class="btn btn-primary" type="submit">Save</button>
     </form>
-    <form method="post" action="/admin/patients/{{ owner.id }}/toggle" class="inline"
+    <form method="post" action="/admin/patients/{{ owner.id }}/status" class="inline"
           style="margin-top:.8rem"
-          data-confirm="{{ 'Deactivate this patient? Their app login will be disabled.' if owner.is_active else 'Activate this patient?' }}">
+          data-confirm="Change this patient's status? Blocked patients cannot log in.">
       {{ csrf_input() }}
-      <button class="btn {{ 'btn-danger' if owner.is_active else '' }}" type="submit">
-        {{ "Deactivate" if owner.is_active else "Activate" }}
-      </button>
+      <input type="hidden" name="return_to" value="/admin/patients/{{ owner.id }}">
+      <label class="field"><span>Status</span>
+        <select name="status">
+          {%- set pstatus = profile.status or "OPEN" -%}
+          <option value="OPEN"{% if pstatus == "OPEN" %} selected{% endif %}>Open — active case</option>
+          <option value="CLOSED"{% if pstatus == "CLOSED" %} selected{% endif %}>Closed — discharged</option>
+          <option value="BLOCKED"{% if pstatus == "BLOCKED" %} selected{% endif %}>Blocked — login disabled</option>
+        </select>
+      </label>
+      <button class="btn btn-secondary" type="submit">Set status</button>
     </form>
   </div>
 

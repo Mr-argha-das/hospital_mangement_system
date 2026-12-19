@@ -9,6 +9,8 @@ from mongoengine import NotUniqueError, Q
 from app.core.security import normalize_phone
 from app.models.doctor import DoctorProfile, DoctorVisit
 from app.models.patient import (
+    PATIENT_STATUSES,
+    PATIENT_STATUS_LABELS,
     RELATIVE_PERMISSIONS,
     PatientProfile,
     RelativeAccess,
@@ -77,18 +79,35 @@ def _float_or_none(value: str | None) -> float | None:
 
 
 # ================================================================ patients
-def list_patients(q: str | None, page: int, page_size: int) -> tuple[list[dict], int]:
-    page, page_size = _page_args(page, page_size)
+def _patient_base(q: str | None = None, status: str | None = None):
+    """Shared query: search + tri-state status filter (missing field = OPEN)."""
     base = PatientProfile.objects
     if q:
         users = User.objects(role=Role.PATIENT).filter(
             Q(phone__icontains=q) | Q(name__icontains=q)
         )
         base = base.filter(user__in=list(users))
+    if status:
+        if status not in PATIENT_STATUSES:
+            raise HTTPException(status_code=400, detail="Invalid status filter")
+        # purane docs mein status field missing -> unhe OPEN maana jata hai
+        if status == "OPEN":
+            base = base.filter(Q(status="OPEN") | Q(status__exists=False))
+        else:
+            base = base.filter(status=status)
+    return base
+
+
+def list_patients(
+    q: str | None, page: int, page_size: int, status: str | None = None,
+) -> tuple[list[dict], int]:
+    page, page_size = _page_args(page, page_size)
+    base = _patient_base(q, status)
     total = base.count()
     rows = []
     for p in base.order_by("-created_at").skip((page - 1) * page_size).limit(page_size):
         u = p.user
+        key = p.status or "OPEN"
         rows.append(
             {
                 "id": str(u.id),
@@ -96,11 +115,20 @@ def list_patients(q: str | None, page: int, page_size: int) -> tuple[list[dict],
                 "phone": u.phone,
                 "age": p.age if p.age is not None else "—",
                 "gender": p.gender or "—",
-                "status": "Active" if u.is_active else "Blocked",
+                "status": PATIENT_STATUS_LABELS.get(key, "Open"),
+                "status_key": key,
                 "created": p.created_at.strftime("%Y-%m-%d") if p.created_at else "",
             }
         )
     return rows, total
+
+
+def patient_status_counts(q: str | None = None) -> dict:
+    """Tabs ke liye counts: all + OPEN/CLOSED/BLOCKED (q filter ke saath)."""
+    counts = {"all": _patient_base(q).count()}
+    for key in PATIENT_STATUSES:
+        counts[key] = _patient_base(q, key).count()
+    return counts
 
 
 def create_patient(admin: User, request: Request, form: dict) -> dict:
@@ -143,12 +171,37 @@ def update_patient(admin: User, request: Request, patient_id: str, form: dict) -
     return {"detail": "Patient updated"}
 
 
+def set_patient_status(admin: User, request: Request, patient_id: str, status: str) -> dict:
+    """Tri-state status change (list row + detail se). BLOCKED = login off,
+    OPEN/CLOSED = login on (user.is_active ke saath sync)."""
+    status = (status or "").strip().upper()
+    if status not in PATIENT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    profile = _patient_profile_or_404(patient_id)
+    profile.status = status
+    profile.updated_at = patient_utcnow()
+    profile.save()
+    user = profile.user
+    should_active = status != "BLOCKED"
+    if user.is_active != should_active:
+        user.is_active = should_active
+        user.save()
+    log_audit(request, admin, action="status_change", module="patients",
+              target_id=str(profile.id),
+              summary=f"Patient {user.phone} status -> {status}")
+    return {"detail": f"Patient status set to {PATIENT_STATUS_LABELS[status]}"}
+
+
 def toggle_patient(admin: User, request: Request, patient_id: str) -> dict:
-    """Soft deactivate/activate (hard delete NAHI)."""
+    """Soft deactivate/activate (hard delete NAHI). Status field ko sync
+    rakhta hai: deactivate -> BLOCKED, activate -> OPEN."""
     profile = _patient_profile_or_404(patient_id)
     user = profile.user
     user.is_active = not user.is_active
     user.save()
+    profile.status = "OPEN" if user.is_active else "BLOCKED"
+    profile.updated_at = patient_utcnow()
+    profile.save()
     action = "activate" if user.is_active else "deactivate"
     log_audit(request, admin, action=action, module="patients",
               target_id=str(user.id),

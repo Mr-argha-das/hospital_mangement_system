@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 from mongoengine import (
     BooleanField,
     DateTimeField,
-    Document,
     IntField,
     ListField,
     ReferenceField,
     StringField,
 )
+
+from app.models.import_fields import LegacyImport
 
 
 class Role:
@@ -29,7 +30,7 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class HospitalModel(Document):
+class HospitalModel(LegacyImport):
     name = StringField(required=True, max_length=200)
     address = StringField(max_length=500)
     phone = StringField(max_length=15)
@@ -40,7 +41,7 @@ class HospitalModel(Document):
     meta = {"collection": "hospitals"}
 
 
-class User(Document):
+class User(LegacyImport):
     """Har account ka single source of truth.
 
     password_hash: pbkdf2_sha256 hash — plain password kabhi store nahi.

@@ -24,8 +24,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
-          flutter-version: "3.32.x" # ships Dart3.8 — matches pubspec `dart: ^3.8.0`
+          channel: any
+          flutter-version: "3.x" # latest Flutter3 — Dart >=3.8 per pubspec `^3.8.0`
           cache: true
 
       - name: Flutter version
@@ -41,6 +41,7 @@ jobs:
               tail -n 60 /tmp/pubget.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=flutter pub get failed::$(tail -n 25 /tmp/pubget.log | tr '\n' ' | ')"
             exit1
           fi
 

@@ -104,10 +104,23 @@ def list_patients(
     page, page_size = _page_args(page, page_size)
     base = _patient_base(q, status)
     total = base.count()
+    from datetime import date as _date
+    today = _date.today()
     rows = []
     for p in base.order_by("-created_at").skip((page - 1) * page_size).limit(page_size):
         u = p.user
         key = p.status or "OPEN"
+        # service window (Data Import) — end date se DERIVED open/closed
+        start_txt = (
+            p.service_start.strftime("%Y-%m-%d") if p.service_start else "—"
+        )
+        if p.service_end:
+            if p.service_end <= today:
+                end_txt = f"{p.service_end.strftime('%Y-%m-%d')} → Closed"
+            else:
+                end_txt = f"{p.service_end.strftime('%Y-%m-%d')} → Active"
+        else:
+            end_txt = "— (no end date → Active)"
         rows.append(
             {
                 "id": str(u.id),
@@ -117,6 +130,8 @@ def list_patients(
                 "gender": p.gender or "—",
                 "status": PATIENT_STATUS_LABELS.get(key, "Open"),
                 "status_key": key,
+                "service_start": start_txt,
+                "service_end": end_txt,
                 "created": p.created_at.strftime("%Y-%m-%d") if p.created_at else "",
             }
         )

@@ -12,6 +12,25 @@
   {% else %}<span class="badge badge-success">OPEN</span>{% endif %}
 </h1>
 
+{%- if profile.service_start or profile.service_end -%}
+<p class="muted" data-service-window>
+  Service window:
+  <b>{{ profile.service_start.strftime("%Y-%m-%d") if profile.service_start else "—" }}</b>
+  →
+  <b>{{ profile.service_end.strftime("%Y-%m-%d") if profile.service_end else "—" }}</b>
+  {%- if profile.service_end and profile.service_end <= today %}
+  — end date aaj se pehle hai ⇒ <b>status CLOSED (derived)</b>.
+  {%- elif profile.service_end %}
+  — end date future hai ⇒ <b>status OPEN / Active</b>.
+  {%- else %}
+  — koi end date nahi ⇒ <b>Active</b>.
+  {%- endif %}
+  {%- if (profile.status or "OPEN") != ("CLOSED" if (profile.service_end and profile.service_end <= today) else "OPEN") %}
+  <span class="badge badge-warning">Stored status derived se alag hai — check karein</span>
+  {%- endif %}
+</p>
+{%- endif %}
+
 <div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
   <div class="card" style="padding:1rem; flex:1; min-width:300px;">
     <h2 style="margin-top:0">Edit Profile</h2>

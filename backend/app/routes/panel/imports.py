@@ -365,7 +365,26 @@ def import_report(batch_id: str, request: Request,
         raise HTTPException(status_code=403, detail="Not allowed")
 
     report_exists = bool(batch.report_path) and Path(batch.report_path).exists()
+    # error details (pehli 50) — user ko CSV download ki zaroorat nahi
+    error_rows: list[dict] = []
+    if report_exists:
+        import csv as _csv
+        try:
+            with open(batch.report_path, newline="", encoding="utf-8") as fh:
+                for rec in _csv.DictReader(fh):
+                    if rec.get("action") == "error":
+                        error_rows.append({
+                            "sheet": rec.get("sheet", ""),
+                            "row": rec.get("row", ""),
+                            "msg": (rec.get("error") or rec.get("reason")
+                                    or "")[:200],
+                        })
+                    if len(error_rows) >= 50:
+                        break
+        except OSError:
+            pass
     ctx = {
+        "error_rows": error_rows,
         "batch": {
             "id": str(batch.id),
             "file_name": batch.file_name or "—",

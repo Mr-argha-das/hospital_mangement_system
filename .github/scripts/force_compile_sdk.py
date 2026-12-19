@@ -54,21 +54,52 @@ def bump(src: str) -> tuple[str, int]:
     return out, changed[0]
 
 
+def package_config_files() -> list[str]:
+    """Exact package roots from .dart_tool/package_config.json (cwd = flutter/)."""
+    cfg = os.path.join(".dart_tool", "package_config.json")
+    import json
+
+    try:
+        with open(cfg) as fh:
+            packages = json.load(fh).get("packages", [])
+    except (OSError, ValueError):
+        return []
+    out = []
+    base_dir = os.path.dirname(cfg)
+    for pkg in packages:
+        uri = pkg.get("rootUri", "")
+        if uri.startswith("file://"):
+            root = uri[len("file://"):]
+        elif not os.path.isabs(uri):
+            root = os.path.normpath(os.path.join(base_dir, uri))
+        else:
+            root = uri
+        for name in ("android/build.gradle", "android/build.gradle.kts"):
+            path = os.path.join(root, name)
+            if os.path.exists(path):
+                out.append(path)
+    return out
+
+
 def main() -> int:
-    cache = pub_cache()
-    patterns = [
-        os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle"),
-        os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
-        os.path.join(cache, "git", "*", "android", "build.gradle"),
-        os.path.join(cache, "git", "*", "android", "build.gradle.kts"),
-    ]
-    files = []
-    for pat in patterns:
-        files.extend(glob.glob(pat))
+    files = package_config_files()
+    source = "package_config"
+    if not files:
+        cache = pub_cache()
+        patterns = [
+            os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle"),
+            os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
+            os.path.join(cache, "git", "*", "android", "build.gradle"),
+            os.path.join(cache, "git", "*", "android", "build.gradle.kts"),
+        ]
+        for pat in patterns:
+            files.extend(glob.glob(pat))
+        source = f"pub-cache glob ({cache})"
 
     if not files:
-        print(f"WARNING: no plugin build files under {cache} — nothing to patch")
+        print(f"WARNING: no plugin build files via {source} — nothing to patch")
         return 0
+    print(f"discovered {len(files)} plugin build file(s) via {source}")
 
     patched = 0
     hits = 0
@@ -83,6 +114,11 @@ def main() -> int:
             patched += 1
             hits += n
             print(f"  patched {path} ({n} value(s))")
+        if "file_picker" in path:
+            # diagnostic: show every compileSdk line in file_picker's build file
+            for line in out.splitlines():
+                if "compileSdk" in line:
+                    print(f"  file_picker> {path}: {line.strip()}")
 
     print(f"compileSdk>= {TARGET}: {hits} value(s) in {patched} file(s)")
     return 0

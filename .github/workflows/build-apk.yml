@@ -88,7 +88,7 @@ jobs:
         run: |
           set -o pipefail
           if ! flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in 2>&1 | tee /tmp/build.log; then
-            echo "::error title=build failed::$(grep -E 'requires|compileSdk|CompileSdk|minSdk|Manifest merger|Execution failed|Caused by:|error:' /tmp/build.log | head -30 | tr '\n' ' | ')"
+            echo "::error title=build failed::$({ grep -E 'What went wrong' -A12 /tmp/build.log || true; grep -Ei 'error|exception|caused by|failed' /tmp/build.log | head -20 || true; } | head -45 | tr '\n' ' | ')"
             exit1
           fi
 

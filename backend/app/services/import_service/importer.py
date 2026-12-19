@@ -237,25 +237,44 @@ def _apply_row(batch, cls, rr, id_map) -> str:
             id_map[legacy] = doc.id
         return "merge"
 
-    # embedded conversions
+    # embedded conversions (old export ke strings/floats -> strict types)
     if cls is PatientProfile and kwargs.get("documents"):
+        from datetime import datetime as _dt
         docs = []
         for d in kwargs["documents"]:
             if isinstance(d, dict) and d.get("title") and d.get("file_url"):
-                docs.append(PatientDocument(**{
-                    k: v for k, v in d.items()
-                    if k in ("doc_id", "title", "file_url", "uploaded_at")
-                }))
+                item = {
+                    "title": str(d["title"])[:200],
+                    "file_url": str(d["file_url"])[:500],
+                }
+                if d.get("doc_id"):
+                    item["doc_id"] = str(d["doc_id"])[:64]
+                ua = d.get("uploaded_at")
+                if isinstance(ua, str):
+                    try:
+                        ua = clean.cell_date(ua)
+                    except clean.CellError:
+                        ua = None
+                if isinstance(ua, _dt):
+                    item["uploaded_at"] = ua
+                docs.append(PatientDocument(**item))
         kwargs["documents"] = docs
     if cls is PatientBill and kwargs.get("items"):
         from app.models.money import BillItem
         items = []
         for it in kwargs["items"]:
             if isinstance(it, dict) and it.get("description"):
-                items.append(BillItem(**{
-                    k: v for k, v in it.items()
-                    if k in ("description", "qty", "rate", "amount")
-                }))
+                def _num(v, default):
+                    try:
+                        return float(v)
+                    except (TypeError, ValueError):
+                        return default
+                items.append(BillItem(
+                    description=str(it["description"])[:300],
+                    qty=_num(it.get("qty"), 1.0),
+                    rate=int(_num(it.get("rate"), 0)),
+                    amount=int(_num(it.get("amount"), 0)),
+                ))
         kwargs["items"] = items
 
     # user: unique phone trap - plan ke baad bhi live conflict ho sakta hai

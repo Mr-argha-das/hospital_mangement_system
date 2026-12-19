@@ -157,6 +157,32 @@ def build_plan(
             if oid:
                 file_ids[oid] = key
 
+    # profile oid -> user oid (ref user id bhi ho sakta hai, profile id bhi)
+    profile_user: dict[str, str] = {}
+    # patient user oid -> patient_profile oid (patient ref user id se bhi)
+    patient_of_user: dict[str, str] = {}
+    for key in ("nurse_profile", "doctor_profile", "patient_profile"):
+        sh = parsed.sheet(key)
+        if not sh:
+            continue
+        for r in sh.rows:
+            p_oid = _oid(r.values.get("_id"))
+            u_oid = _oid(r.values.get("user"))
+            if p_oid and u_oid and u_oid != p_oid:
+                profile_user[p_oid] = u_oid
+    sh = parsed.sheet("patient_profile")
+    if sh:
+        for r in sh.rows:
+            p_oid = _oid(r.values.get("_id"))
+            u_oid = _oid(r.values.get("user"))
+            if p_oid and u_oid and u_oid not in patient_of_user:
+                # user column mein user id ho to seedha; profile id ho to
+                # profile_user se user nikal kar map banao
+                if file_ids.get(u_oid) == "user":
+                    patient_of_user[u_oid] = p_oid
+                elif u_oid in profile_user:
+                    patient_of_user[profile_user[u_oid]] = p_oid
+
     # decisions (cascade)
     user_dec: dict[str, tuple[str, str]] = {}     # oid -> (action, reason)
     patient_dec: dict[str, tuple[str, str]] = {}  # oid -> (action, reason)
@@ -204,28 +230,29 @@ def build_plan(
             sp.note = ("missing columns: " + ", ".join(det.missing_columns))
 
         try:
+            idx = (file_ids, profile_user, patient_of_user)
             if key == "user":
                 _plan_users(sh, sp, user_dec, file_ids, merged_ids)
             elif key == "patient_profile":
-                _plan_patients(sh, sp, user_dec, patient_dec, file_ids,
+                _plan_patients(sh, sp, user_dec, patient_dec, idx,
                                include_closed, today, merged_ids)
             elif key in ("nurse_profile", "doctor_profile"):
-                _plan_simple_profile(sh, sp, key, user_dec, file_ids)
+                _plan_simple_profile(sh, sp, key, user_dec, idx)
             elif key == "nurse_duty":
-                _plan_duties(sh, sp, user_dec, patient_dec, file_ids)
+                _plan_duties(sh, sp, user_dec, patient_dec, idx)
             elif key in ("nurse_attendance", "nurse_consent", "nurse_salary"):
-                _plan_nurse_refs(sh, sp, key, user_dec, file_ids)
+                _plan_nurse_refs(sh, sp, key, user_dec, idx)
             elif key == "nurse_visit":
-                _plan_visit(sh, sp, user_dec, patient_dec, file_ids)
+                _plan_visit(sh, sp, user_dec, patient_dec, idx)
             elif key in ("patient_vitals", "patient_daily_note",
                          "patient_medication"):
-                _plan_patient_refs(sh, sp, key, patient_dec, file_ids)
+                _plan_patient_refs(sh, sp, key, patient_dec, idx)
             elif key == "notification":
-                _plan_user_refs(sh, sp, key, user_dec, file_ids)
+                _plan_user_refs(sh, sp, key, user_dec, idx)
             elif key in ("all_payments_history", "user_joining_fees"):
-                _plan_user_refs(sh, sp, key, user_dec, file_ids)
+                _plan_user_refs(sh, sp, key, user_dec, idx)
             elif key == "patient_bill":
-                _plan_bills(sh, sp, patient_dec, file_ids)
+                _plan_bills(sh, sp, patient_dec, idx)
             elif key == "lead":
                 _plan_leads(sh, sp)
             elif key == "hospital_model":
@@ -377,7 +404,7 @@ def _clean_user(v, role: str, phone: str) -> dict[str, Any]:
     return out
 
 
-def _plan_patients(sh, sp, user_dec, patient_dec, file_ids,
+def _plan_patients(sh, sp, user_dec, patient_dec, idx,
                    include_closed, today, merged_ids) -> None:
     for r in sh.rows:
         v = r.values
@@ -385,8 +412,7 @@ def _plan_patients(sh, sp, user_dec, patient_dec, file_ids,
         rr = _base_row("patient_profile", r, oid)
         sp.rows.append(rr)
 
-        uoid = _oid(v.get("user"))
-        bad = _check_user_ref(uoid, user_dec, file_ids)
+        u_resolved, bad = _user_ref(_oid(v.get("user")), user_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -423,6 +449,7 @@ def _plan_patients(sh, sp, user_dec, patient_dec, file_ids,
 
         try:
             cleaned = _clean_patient(v, service_start, service_end, closed)
+            cleaned["user"] = u_resolved
         except clean.CellError as e:
             rr.action = ACTION_ERROR
             rr.error = str(e)
@@ -431,7 +458,7 @@ def _plan_patients(sh, sp, user_dec, patient_dec, file_ids,
 
         # merge case: user already live hai -> unique(user) profile trap
         existing = None
-        live_user = merged_ids.get(uoid or "")
+        live_user = merged_ids.get(u_resolved or "")
         if live_user is not None:
             from app.models.patient import PatientProfile
             existing = PatientProfile.objects(user=live_user).first()
@@ -474,49 +501,91 @@ def _clean_patient(v, service_start, service_end, closed) -> dict[str, Any]:
 
 
 def _age(v) -> float | None:
-    if v is None or (isinstance(v, str) and not v.strip()):
+    # spec: empty = blank ya text "None" — dono = null (age optional)
+    if v is None:
         return None
+    if isinstance(v, str):
+        s = v.strip()
+        if not s or s == "None":
+            return None
+        v = s
     try:
         return float(v)
     except (TypeError, ValueError):
         raise clean.CellError(f"invalid age '{str(v)[:10]}'")
 
 
-def _check_user_ref(uoid, user_dec, file_ids) -> str:
+def _resolve_user_oid(uoid, idx):
+    """Spec rule 8: ref user id YA kisi bhi profile id ho sakta hai.
+    Return: canonical user oid | None."""
+    file_ids, profile_user, _ = idx
     if not uoid or not _hex24(uoid):
-        return "user reference missing/invalid"
-    if file_ids.get(uoid) != "user":
-        return f"user ref {uoid} not found in file"
-    act, reason = user_dec.get(uoid, (ACTION_ERROR, "user row not planned"))
-    if act in (ACTION_ERROR, ACTION_SKIP):
-        return f"user row not imported — {reason}"
-    return ""
+        return None
+    sheet = file_ids.get(uoid)
+    if sheet == "user":
+        return uoid
+    if sheet in ("nurse_profile", "doctor_profile", "patient_profile"):
+        return profile_user.get(uoid)
+    return None
 
 
-def _check_patient_ref(poid, patient_dec, file_ids) -> str:
+def _resolve_patient_oid(poid, idx):
+    """Patient ref: patient_profile id YA patient ka user id — dono chalein."""
+    file_ids, _, patient_of_user = idx
     if not poid or not _hex24(poid):
-        return "patient reference missing/invalid"
-    if file_ids.get(poid) != "patient_profile":
-        return f"patient ref {poid} not found in file"
-    act, reason = patient_dec.get(poid, (ACTION_ERROR, "patient row not planned"))
+        return None
+    sheet = file_ids.get(poid)
+    if sheet == "patient_profile":
+        return poid
+    if sheet == "user":
+        return patient_of_user.get(poid)
+    if sheet in ("nurse_profile", "doctor_profile"):
+        # galat ref type — patient nahi
+        return None
+    return None
+
+
+def _user_ref(uoid, user_dec, idx) -> tuple[str | None, str]:
+    """(canonical_user_oid, error) — error empty = OK."""
+    if not uoid or not _hex24(uoid):
+        return None, "user reference missing/invalid"
+    resolved = _resolve_user_oid(uoid, idx)
+    if resolved is None:
+        return None, f"user ref {uoid} not found in file"
+    act, reason = user_dec.get(resolved,
+                               (ACTION_ERROR, "user row not planned"))
     if act in (ACTION_ERROR, ACTION_SKIP):
-        return f"patient row not imported — {reason}"
-    return ""
+        return None, f"user row not imported - {reason}"
+    return resolved, ""
 
 
-def _plan_simple_profile(sh, sp, key, user_dec, file_ids) -> None:
+def _patient_ref(poid, patient_dec, idx) -> tuple[str | None, str]:
+    if not poid or not _hex24(poid):
+        return None, "patient reference missing/invalid"
+    resolved = _resolve_patient_oid(poid, idx)
+    if resolved is None:
+        return None, f"patient ref {poid} not found in file"
+    act, reason = patient_dec.get(resolved,
+                                  (ACTION_ERROR, "patient row not planned"))
+    if act in (ACTION_ERROR, ACTION_SKIP):
+        return None, f"patient row not imported - {reason}"
+    return resolved, ""
+
+
+def _plan_simple_profile(sh, sp, key, user_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row(key, r, oid)
         sp.rows.append(rr)
-        bad = _check_user_ref(_oid(v.get("user")), user_dec, file_ids)
+        u_resolved, bad = _user_ref(_oid(v.get("user")), user_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
             continue
         try:
             cleaned = _clean_profile_fields(key, v)
+            cleaned["user"] = u_resolved
         except clean.CellError as e:
             rr.action = ACTION_ERROR
             rr.error = str(e)
@@ -581,24 +650,26 @@ def _str_list(v) -> list[str]:
     return [s]
 
 
-def _plan_duties(sh, sp, user_dec, patient_dec, file_ids) -> None:
+def _plan_duties(sh, sp, user_dec, patient_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row("nurse_duty", r, oid)
         sp.rows.append(rr)
-        bad = _check_user_ref(_oid(v.get("nurse")), user_dec, file_ids)
+        nurse_oid, bad = _user_ref(_oid(v.get("nurse")), user_dec, idx)
         if not bad:
-            bad = _check_patient_ref(_oid(v.get("patient")),
-                                     patient_dec, file_ids)
+            patient_oid, bad = _patient_ref(_oid(v.get("patient")),
+                                            patient_dec, idx)
+        else:
+            patient_oid = None
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
             continue
         try:
             cleaned = {
-                "nurse": _oid(v.get("nurse")),
-                "patient": _oid(v.get("patient")),
+                "nurse": nurse_oid,
+                "patient": patient_oid,
                 "duty_type": _enum(v.get("duty_type"), DUTY_TYPES, "duty_type"),
                 "shift": _enum(v.get("shift"), SHIFTS, "shift"),
                 "care_role": _enum(v.get("care_role"), CARE_ROLES, "care_role"),
@@ -629,21 +700,27 @@ def _plan_duties(sh, sp, user_dec, patient_dec, file_ids) -> None:
 
 
 def _float_or_none(v) -> float | None:
-    if v is None or (isinstance(v, str) and not v.strip()):
+    # text "None" bhi null hai (old export) — sirf real numbers parse
+    if v is None:
         return None
+    if isinstance(v, str):
+        s = v.strip()
+        if not s or s == "None":
+            return None
+        v = s
     try:
         return float(v)
     except (TypeError, ValueError):
         raise clean.CellError(f"invalid number '{str(v)[:10]}'")
 
 
-def _plan_nurse_refs(sh, sp, key, user_dec, file_ids) -> None:
+def _plan_nurse_refs(sh, sp, key, user_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row(key, r, oid)
         sp.rows.append(rr)
-        bad = _check_user_ref(_oid(v.get("nurse")), user_dec, file_ids)
+        nurse_oid, bad = _user_ref(_oid(v.get("nurse")), user_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -655,6 +732,7 @@ def _plan_nurse_refs(sh, sp, key, user_dec, file_ids) -> None:
                 cleaned = _clean_consent(v)
             else:
                 cleaned = _clean_salary(v)
+            cleaned["nurse"] = nurse_oid
         except clean.CellError as e:
             rr.action = ACTION_ERROR
             rr.error = str(e)
@@ -719,16 +797,18 @@ def _clean_salary(v) -> dict[str, Any]:
     }
 
 
-def _plan_visit(sh, sp, user_dec, patient_dec, file_ids) -> None:
+def _plan_visit(sh, sp, user_dec, patient_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row("nurse_visit", r, oid)
         sp.rows.append(rr)
-        bad = _check_user_ref(_oid(v.get("nurse")), user_dec, file_ids)
+        nurse_oid, bad = _user_ref(_oid(v.get("nurse")), user_dec, idx)
         if not bad:
-            bad = _check_patient_ref(_oid(v.get("patient")),
-                                     patient_dec, file_ids)
+            patient_oid, bad = _patient_ref(_oid(v.get("patient")),
+                                            patient_dec, idx)
+        else:
+            patient_oid = None
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -736,8 +816,8 @@ def _plan_visit(sh, sp, user_dec, patient_dec, file_ids) -> None:
         try:
             status = _enum(v.get("status"), VISIT_STATUSES, "status")
             cleaned = {
-                "nurse": _oid(v.get("nurse")),
-                "patient": _oid(v.get("patient")),
+                "nurse": nurse_oid,
+                "patient": patient_oid,
                 "date": clean.cell_date(v.get("date")),
                 "status": status or "ACTIVE",
                 "note": clean.cell_str(v.get("note")),
@@ -751,13 +831,14 @@ def _plan_visit(sh, sp, user_dec, patient_dec, file_ids) -> None:
         rr.cleaned = cleaned
 
 
-def _plan_patient_refs(sh, sp, key, patient_dec, file_ids) -> None:
+def _plan_patient_refs(sh, sp, key, patient_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row(key, r, oid)
         sp.rows.append(rr)
-        bad = _check_patient_ref(_oid(v.get("patient")), patient_dec, file_ids)
+        patient_oid, bad = _patient_ref(_oid(v.get("patient")),
+                                        patient_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -765,12 +846,13 @@ def _plan_patient_refs(sh, sp, key, patient_dec, file_ids) -> None:
         try:
             if key == "patient_vitals":
                 cleaned = _clean_vitals(v)
+                cleaned["patient"] = patient_oid
             elif key == "patient_daily_note":
                 content = clean.cell_str(v.get("content"))
                 if not content:
                     raise clean.CellError("content required")
                 cleaned = {
-                    "patient": _oid(v.get("patient")),
+                    "patient": patient_oid,
                     "content": content,
                     "recorded_at": clean.cell_date(v.get("recorded_at")),
                     "recorded_by": _oid(v.get("recorded_by")),
@@ -780,7 +862,7 @@ def _plan_patient_refs(sh, sp, key, patient_dec, file_ids) -> None:
                 if not name:
                     raise clean.CellError("medicine_name required")
                 cleaned = {
-                    "patient": _oid(v.get("patient")),
+                    "patient": patient_oid,
                     "medicine_name": name,
                     "dosage": clean.cell_str(v.get("dosage")),
                     "frequency": clean.cell_str(v.get("frequency")),
@@ -817,13 +899,13 @@ def _clean_vitals(v) -> dict[str, Any]:
     }
 
 
-def _plan_user_refs(sh, sp, key, user_dec, file_ids) -> None:
+def _plan_user_refs(sh, sp, key, user_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row(key, r, oid)
         sp.rows.append(rr)
-        bad = _check_user_ref(_oid(v.get("user")), user_dec, file_ids)
+        user_oid, bad = _user_ref(_oid(v.get("user")), user_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -835,7 +917,7 @@ def _plan_user_refs(sh, sp, key, user_dec, file_ids) -> None:
                     raise clean.CellError("title required")
                 data = clean.cell_json(v.get("data"))
                 cleaned = {
-                    "user": _oid(v.get("user")),
+                    "user": user_oid,
                     "title": title,
                     "body": clean.cell_str(v.get("body")),
                     "data": data if isinstance(data, dict) else {},
@@ -846,7 +928,7 @@ def _plan_user_refs(sh, sp, key, user_dec, file_ids) -> None:
                 if amount is None:
                     raise clean.CellError("amount required")
                 cleaned = {
-                    "user": _oid(v.get("user")),
+                    "user": user_oid,
                     "amount": amount,
                     "status": clean.cell_str(v.get("status")) or "CREATED",
                     "order_id": clean.cell_str(v.get("order_id")),
@@ -857,7 +939,7 @@ def _plan_user_refs(sh, sp, key, user_dec, file_ids) -> None:
                 if amount is None:
                     raise clean.CellError("amount required")
                 cleaned = {
-                    "user": _oid(v.get("user")),
+                    "user": user_oid,
                     "purpose": clean.cell_str(v.get("purpose")),
                     "amount": amount,
                     "currency": clean.cell_str(v.get("currency")) or "INR",
@@ -876,14 +958,14 @@ def _plan_user_refs(sh, sp, key, user_dec, file_ids) -> None:
         rr.cleaned = cleaned
 
 
-def _plan_bills(sh, sp, patient_dec, file_ids) -> None:
+def _plan_bills(sh, sp, patient_dec, idx) -> None:
     for r in sh.rows:
         v = r.values
         oid = _oid(v.get("_id")) or ""
         rr = _base_row("patient_bill", r, oid)
         sp.rows.append(rr)
-        bad = _check_patient_ref(_oid(v.get("patient")),
-                                 patient_dec, file_ids)
+        patient_oid, bad = _patient_ref(_oid(v.get("patient")),
+                                        patient_dec, idx)
         if bad:
             rr.action = ACTION_ERROR
             rr.error = bad
@@ -897,7 +979,7 @@ def _plan_bills(sh, sp, patient_dec, file_ids) -> None:
             if not isinstance(items, list):
                 raise clean.CellError("items: expected JSON list")
             cleaned = {
-                "patient": _oid(v.get("patient")),
+                "patient": patient_oid,
                 "bill_no": bill_no,
                 "period_from": _date_only(v.get("period_from")),
                 "period_to": _date_only(v.get("period_to")),

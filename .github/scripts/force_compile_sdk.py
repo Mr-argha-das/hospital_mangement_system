@@ -29,10 +29,28 @@ def bump(src: str) -> tuple[str, int]:
             return f"{prefix}{TARGET}"
         return match.group(0)
 
-    # compileSdk =34 / compileSdkVersion34 / compileSdkVersion =34
+    def safe_ext(match: re.Match) -> str:
+        if int(match.group(2)) < TARGET:
+            changed[0] += 1
+            return f"{match.group(1)}{TARGET}"
+        return match.group(0)
+
+    def dyn(match: re.Match) -> str:
+        # compileSdk = flutterCompileSdkVersion — file_picker reads the
+        # flutter extension which can resolve to34 on some SDK versions
+        changed[0] += 1
+        return f"{match.group(1)}{TARGET}"
+
+    # numeric: compileSdk =34 / compileSdkVersion34 / compileSdkVersion =34
     out = re.sub(r"(compileSdk\s*=\s*)(\d+)", repl, src)
     out = re.sub(r"(compileSdkVersion\s*=\s*)(\d+)", repl, out)
     out = re.sub(r"(compileSdkVersion[ \t]+)(\d+)", repl, out)
+    # safeExt default: safeExt.get("compileSdkVersion",34)
+    out = re.sub(r'(safeExt\.get\(\s*"compileSdkVersion"\s*,\s*)(\d+)', safe_ext, out)
+    # dynamic (identifier) compileSdk value -> force TARGET;
+    # the trailing lookahead blocks backtracking into call expressions
+    # (safeExt.get(...) — handled above) and partial identifiers
+    out = re.sub(r"(compileSdk\s*=\s*)(?!36\b)([A-Za-z_][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(])", dyn, out)
     return out, changed[0]
 
 

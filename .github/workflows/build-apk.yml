@@ -10,6 +10,9 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: flutter # pubspec.yaml lives here, not repo root
 
     steps:
       - name: Checkout
@@ -70,6 +73,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: WeCare-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: flutter/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30

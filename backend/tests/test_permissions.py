@@ -1,13 +1,14 @@
-"""Permission tests: 26-module system, super-admin rule, API guards."""
+"""Permission tests: 27-module system (Phase 6: +imports), super-admin rule, API guards."""
 from types import SimpleNamespace
 
 from app.core.permissions import ADMIN_MODULES, has_permission, is_super_admin
 
 
 # ------------------------------------------------------------ unit
-def test_exactly_26_unique_modules():
-    assert len(ADMIN_MODULES) == 26
-    assert len(set(ADMIN_MODULES)) == 26
+def test_exactly_27_unique_modules():
+    assert len(ADMIN_MODULES) == 27
+    assert len(set(ADMIN_MODULES)) == 27
+    assert "imports" in ADMIN_MODULES
 
 
 def test_super_admin_rule():
@@ -76,13 +77,13 @@ def test_nurse_cannot_block(client, make_user, api_login):
 
 
 def test_permissions_endpoint(client, make_user, api_login):
-    # Super admin: sab 26 allowed
+    # Super admin: sab 27 allowed
     headers = api_login("9000000001", "Admin@12345")
     r = client.get("/auth/permissions", headers=headers)
     assert r.status_code == 200
     body = r.json()
     assert body["super_admin"] is True
-    assert len(body["modules"]) == 26
+    assert len(body["modules"]) == 27
     assert body["allowed"] == ADMIN_MODULES
 
     # Restricted admin: sirf apne modules

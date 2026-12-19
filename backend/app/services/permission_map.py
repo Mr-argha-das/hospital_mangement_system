@@ -35,6 +35,7 @@ _PATH_PREFIXES: list[tuple[str, str]] = [
     ("/admin/complaints", "complaints"),
     ("/admin/notifications", "notifications"),
     ("/admin/exports", "exports"),
+    ("/admin/import", "imports"),
     ("/admin/export", "exports"),               # Excel endpoint /admin/export/excel
     ("/admin/hospital", "hospital"),
     ("/admin/about", "about"),
@@ -68,7 +69,7 @@ MENU_SECTIONS: list[tuple[str, list[str]]] = [
                     "notifications", "exports", "leads"]),
     ("Care", ["consent", "medicine", "equipment"]),
     ("System", ["hospital", "about", "users", "settings",
-                "billing", "payments"]),
+                "imports", "billing", "payments"]),
 ]
 
 # Feature flags ke piche chhupne wale modules (code intact, sirf UI hidden)
@@ -112,6 +113,7 @@ MODULE_ICONS: dict[str, str] = {
     "complaints": "message-square",
     "notifications": "bell",
     "exports": "download",
+    "imports": "upload",
 }
 
 MODULE_LABELS: dict[str, str] = {
@@ -141,11 +143,13 @@ MODULE_LABELS: dict[str, str] = {
     "complaints": "Complaints",
     "notifications": "Notifications",
     "exports": "Exports",
+    "imports": "Data Import",
 }
 
 MODULE_PATHS: dict[str, str] = {m: f"/admin/{m}" for m in ADMIN_MODULES}
 MODULE_PATHS["dashboard"] = "/admin"
 # In modules ke routes hyphen use karte hain (group b) — menu links wahi
+MODULE_PATHS["imports"] = "/admin/import"   # singular route (Phase 6)
 MODULE_PATHS["self_registered"] = "/admin/self-registered"
 MODULE_PATHS["blocked_nurses"] = "/admin/blocked-nurses"
 

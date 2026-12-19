@@ -36,6 +36,7 @@ ADMIN_MODULES: list[str] = [
     "complaints",
     "notifications",
     "exports",
+    "imports",
 ]
 
 

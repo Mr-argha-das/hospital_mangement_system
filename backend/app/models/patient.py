@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from mongoengine import (
+    DateField,
     DateTimeField,
     Document,
     EmbeddedDocument,
@@ -14,10 +15,19 @@ from mongoengine import (
     StringField,
 )
 
+from app.models.import_fields import LegacyImport
+
 from app.models.user import User
 
 # Relative ko kitne hi sections ki access milti hai — sirf ye values allowed hain
 RELATIVE_PERMISSIONS = ["profile", "vitals", "notes", "medications", "documents"]
+
+# Patient lifecycle status (admin tri-state list + status change):
+#   OPEN   = active case, login enabled
+#   CLOSED = case band / discharged (login rehta hai)
+#   BLOCKED = login disabled (user.is_active False ke saath sync)
+PATIENT_STATUSES = ["OPEN", "CLOSED", "BLOCKED"]
+PATIENT_STATUS_LABELS = {"OPEN": "Open", "CLOSED": "Closed", "BLOCKED": "Blocked"}
 
 
 def utcnow() -> datetime:
@@ -31,7 +41,7 @@ class PatientDocument(EmbeddedDocument):
     uploaded_at = DateTimeField(default=utcnow)
 
 
-class PatientProfile(Document):
+class PatientProfile(LegacyImport):
     """Patient ka profile. Prompt mein fields enumerate nahi the — minimal set
     (open question): name, age, gender, address, diagnosis + documents CRUD."""
 
@@ -42,13 +52,19 @@ class PatientProfile(Document):
     address = StringField(max_length=500)
     diagnosis = StringField(max_length=1000)
     documents = ListField(EmbeddedDocumentField(PatientDocument), default=list)
+    # Purane docs mein field missing -> default OPEN (read + filter dono par)
+    status = StringField(default="OPEN", choices=PATIENT_STATUSES)
+    # Data Import: service window (workbook se) — status yahin se DERIVE
+    # hota hai (service_end <= aaj => CLOSED), duplicate flag NAHI.
+    service_start = DateField(null=True)
+    service_end = DateField(null=True)
     created_at = DateTimeField(default=utcnow)
     updated_at = DateTimeField(default=utcnow)
 
     meta = {"collection": "patient_profiles", "indexes": [{"fields": ["user"], "unique": True}]}
 
 
-class PatientDailyNote(Document):
+class PatientDailyNote(LegacyImport):
     """Roz ka caretaker/nurse note."""
 
     patient = ReferenceField(PatientProfile, required=True)
@@ -59,7 +75,7 @@ class PatientDailyNote(Document):
     meta = {"collection": "patient_daily_notes"}
 
 
-class PatientVitals(Document):
+class PatientVitals(LegacyImport):
     """Vitals snapshot. Numeric fields float; baaki text notes (quantities etc.)."""
 
     patient = ReferenceField(PatientProfile, required=True)
@@ -85,7 +101,7 @@ class PatientVitals(Document):
     }
 
 
-class PatientMedication(Document):
+class PatientMedication(LegacyImport):
     """Medication entry — nurse add karti hai ya doctor prescribe karta hai."""
 
     patient = ReferenceField(PatientProfile, required=True)

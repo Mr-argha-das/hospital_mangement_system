@@ -14,6 +14,7 @@ from app.routes.panel import consent as _consent
 from app.routes.panel import content as _content
 from app.routes.panel import exports as _exports
 from app.routes.panel import hospital as _hospital
+from app.routes.panel import imports as _imports
 from app.routes.panel import notifications as _notifications
 from app.routes.panel import ops_crud as _ops_crud
 from app.routes.panel import ops_masters as _ops_masters
@@ -57,5 +58,6 @@ router.include_router(_ops_masters.router_equipment)
 router.include_router(_ops_masters.router_medicine)
 router.include_router(_notifications.router)
 router.include_router(_exports.router)
+router.include_router(_imports.router)
 router.include_router(_visits.router)
 router.include_router(_search.router)

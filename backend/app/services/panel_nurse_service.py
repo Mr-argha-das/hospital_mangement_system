@@ -300,6 +300,11 @@ def assign_duty(
         patient = None
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
+    if (patient.status or "OPEN") == "CLOSED":
+        raise HTTPException(
+            status_code=400,
+            detail="Patient is closed — duty assign nahi ho sakti",
+        )
 
     shift = str(form.get("shift") or "")
     care_role = str(form.get("care_role") or "")

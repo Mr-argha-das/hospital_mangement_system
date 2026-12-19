@@ -39,11 +39,25 @@
 
 {{ filter_bar(path, [{"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone or name"}]) }}
 
+{# Tri-state patient lists: All / Open / Closed / Blocked (counts live) #}
+{% if create_kind == "patient" %}
+{%- set tab_q = ("&q=" ~ (q|urlencode)) if q else "" -%}
+<nav class="tabs" aria-label="Patient status">
+  <a class="tab{% if not status_filter %} active{% endif %}" href="{{ path }}{% if q %}?q={{ q|urlencode }}{% endif %}">All ({{ status_counts.all }})</a>
+  <a class="tab{% if status_filter == 'OPEN' %} active{% endif %}" href="{{ path }}?status=OPEN{{ tab_q }}">Open ({{ status_counts.OPEN }})</a>
+  <a class="tab{% if status_filter == 'CLOSED' %} active{% endif %}" href="{{ path }}?status=CLOSED{{ tab_q }}">Closed ({{ status_counts.CLOSED }})</a>
+  <a class="tab{% if status_filter == 'BLOCKED' %} active{% endif %}" href="{{ path }}?status=BLOCKED{{ tab_q }}">Blocked ({{ status_counts.BLOCKED }})</a>
+</nav>
+{%- set ret = path -%}
+{%- if status_filter -%}{%- set ret = ret ~ "?status=" ~ status_filter -%}{%- if q -%}{%- set ret = ret ~ "&q=" ~ (q|urlencode) -%}{%- endif -%}{%- elif q -%}{%- set ret = ret ~ "?q=" ~ (q|urlencode) -%}{%- endif -%}
+{% endif %}
+
 <div class="table-wrap">
   <table class="data-table">
     <thead>
       <tr>
         {% for _key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+        {% if create_kind == "patient" %}<th scope="col">Set status</th>{% endif %}
         <th scope="col"></th>
       </tr>
     </thead>
@@ -52,11 +66,26 @@
       {% for r in rows %}
       <tr>
         {% for key, _label in columns %}<td>{{ r[key] }}</td>{% endfor %}
+        {% if create_kind == "patient" %}
+        <td>
+          <form method="post" action="/admin/patients/{{ r.id }}/status" class="inline row-status-form">
+            {{ csrf_input() }}
+            <input type="hidden" name="return_to" value="{{ ret }}">
+            <label class="sr-only" for="st-{{ r.id }}">Status for {{ r.name or r.phone }}</label>
+            <select id="st-{{ r.id }}" name="status">
+              <option value="OPEN"{% if r.status_key == "OPEN" %} selected{% endif %}>Open</option>
+              <option value="CLOSED"{% if r.status_key == "CLOSED" %} selected{% endif %}>Closed</option>
+              <option value="BLOCKED"{% if r.status_key == "BLOCKED" %} selected{% endif %}>Blocked</option>
+            </select>
+            <button class="btn btn-sm btn-secondary" type="submit">Set</button>
+          </form>
+        </td>
+        {% endif %}
         <td><a class="btn btn-sm btn-ghost" href="{{ path }}/{{ r.id }}">View</a></td>
       </tr>
       {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="{{ columns|length + 1 }}">No records found.</td></tr>
+      <tr><td class="empty" colspan="{{ columns|length + (2 if create_kind == 'patient' else 1) }}">No records found.</td></tr>
       {% endif %}
     </tbody>
   </table>

@@ -12,6 +12,7 @@ from app.core.permissions import has_permission
 from app.models.audit import AdminAuditLog
 from app.models.nurse import NurseAttendance, NurseDuty, NurseProfile
 from app.models.ops import SOSAlert
+from app.models.patient import PatientProfile
 from app.models.user import Role, User
 from app.services.attendance_service import get_on_duty_locations
 
@@ -116,11 +117,18 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     active_duties = NurseDuty.objects(
         is_active=True, duty_start__lte=now, duty_end__gte=now
     ).count()
-    patients_under_care = len({
-        str(d.patient.id)
+    duty_patient_ids = [
+        d.patient.id
         for d in NurseDuty.objects(is_active=True).only("patient")
         if d.patient is not None
-    })
+    ]
+    # closed patients "under care" KPI mein NAHI (spec)
+    patients_under_care = (
+        PatientProfile.objects(
+            id__in=duty_patient_ids, status__ne="CLOSED"
+        ).count()
+        if duty_patient_ids else 0
+    )
 
     def can(module: str) -> str:
         return f"/admin/{module}" if has_permission(user, module) else ""

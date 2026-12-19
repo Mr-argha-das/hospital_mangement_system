@@ -8,6 +8,8 @@ from mongoengine import (
     StringField,
 )
 
+from app.models.import_fields import LegacyImport
+
 from app.models.user import User
 
 
@@ -15,7 +17,7 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class DoctorProfile(Document):
+class DoctorProfile(LegacyImport):
     """Doctor ka profile (fields prompt ke minimal set se — open question)."""
 
     user = ReferenceField(User, required=True, unique=True)

@@ -40,6 +40,7 @@ from mongoengine import connect, disconnect
 from app.core.security import hash_password
 from app.main import app, ensure_default_admin
 from app.models.audit import AdminAuditLog
+from app.models.import_batch import ImportBatch
 from app.models.doctor import DoctorProfile, DoctorVisit
 from app.models.money import (
     AllPaymentsHistory,
@@ -108,6 +109,8 @@ ALL_DOCUMENTS = [
     FCMToken,
     # --- Phase 5 ---
     AdminAuditLog,
+    # --- Data Import ---
+    ImportBatch,
 ]
 
 

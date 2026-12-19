@@ -12,7 +12,7 @@ ADMIN = ("9000000001", "Admin@12345")
 
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
-    assert m, "csrf input nahi mila"
+    assert m, "csrf input not found"
     return m.group(1)
 
 
@@ -79,7 +79,7 @@ def test_excel_formula_injection_guard(client):
     ws = wb.active
     names = [row[1] for row in ws.iter_rows(min_row=2, values_only=True)]
     evil = [n for n in names if isinstance(n, str) and "cmd|" in n]
-    assert evil, "payload row export mein honi chahiye"
+    assert evil, "payload row should be in export"
     for value in evil:
         assert value.startswith("'="), f"guard missing: {value!r}"
 

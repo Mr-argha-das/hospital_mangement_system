@@ -48,7 +48,7 @@ def create_joining_order(user: User) -> dict:
     amount = int(site.joining_fee_amount or 0)
     if amount <= 0:
         raise HTTPException(
-            status_code=400, detail="Joining fee configured nahi hai (admin SiteSettings)"
+            status_code=400, detail="Joining fee is not configured (admin SiteSettings)"
         )
     if UserJoiningFees.objects(user=user, status="PAID").first() is not None:
         raise HTTPException(status_code=409, detail="Joining fee already paid")
@@ -93,7 +93,7 @@ def create_patient_order(user: User, bill_id: str) -> dict:
         raise HTTPException(status_code=409, detail="Bill is not UNPAID")
     amount = int(bill.total)
     if amount <= 0:
-        raise HTTPException(status_code=400, detail="Bill amount zero hai")
+        raise HTTPException(status_code=400, detail="Bill amount is zero")
 
     order = razorpay_service.create_order(
         amount,

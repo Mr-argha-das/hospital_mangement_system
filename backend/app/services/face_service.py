@@ -100,10 +100,10 @@ def enroll(user: User, images: list[str]) -> dict:
         except MultipleFacesError:
             raise HTTPException(
                 status_code=422,
-                detail=f"Image {idx + 1}: ek hi photo mein ek hi chehra hona chahiye",
+                detail=f"Image {idx + 1}: each photo must contain exactly one face",
             )
         except NoFaceError:
-            raise HTTPException(status_code=422, detail=f"Image {idx + 1}: chehra nahi mila")
+            raise HTTPException(status_code=422, detail=f"Image {idx + 1}: no face found")
         except FaceEngineError as exc:
             raise HTTPException(status_code=503, detail=f"Face engine error: {exc}")
 
@@ -114,8 +114,8 @@ def enroll(user: User, images: list[str]) -> dict:
             if sim < threshold:
                 raise HTTPException(
                     status_code=422,
-                    detail="Enrollment images alag insaan ki lag rahi hain — "
-                    f"poses {i + 1} aur {j + 1} match nahi hue",
+                    detail="Enrollment images look like different people — "
+                    f"poses {i + 1} and {j + 1} do not match",
                 )
 
     template = NurseFaceTemplate.objects(nurse=user).first()
@@ -170,7 +170,7 @@ def punch(user: User, payload) -> dict:
         _log_punch(user, action, False, reason="rate_limited", latitude=lat, longitude=lng)
         raise HTTPException(
             status_code=429,
-            detail="Bahut zyada failed attempts — 10 minute baad try karein",
+            detail="Too many failed attempts — try again after 10 minutes",
         )
 
     # --- 1. verification gates (check-in wale hi) ---
@@ -190,7 +190,7 @@ def punch(user: User, payload) -> dict:
     template = NurseFaceTemplate.objects(nurse=user).first()
     if template is None or not template.embeddings:
         _log_punch(user, action, False, reason="not_enrolled", latitude=lat, longitude=lng)
-        raise HTTPException(status_code=403, detail="Face enrolled nahi hai — pehle enroll karein")
+        raise HTTPException(status_code=403, detail="Face not enrolled — enroll first")
 
     # --- 3. active duty? ---
     duty = att_svc.get_active_duty(user)
@@ -202,11 +202,11 @@ def punch(user: User, payload) -> dict:
     if lat is None or lng is None or acc is None:
         _log_punch(user, action, False, reason="gps_missing")
         raise HTTPException(
-            status_code=422, detail="Location share karein (GPS enable karke punch karein)"
+            status_code=422, detail="Share location (enable GPS and punch in)"
         )
     if acc > att_svc.MAX_GPS_ACCURACY_METERS:
         _log_punch(user, action, False, reason="gps_accuracy_low", latitude=lat, longitude=lng)
-        raise HTTPException(status_code=422, detail="Precise location on karein")
+        raise HTTPException(status_code=422, detail="Turn on precise location")
 
     # --- 5. radius check (agar duty ke coordinates hain) ---
     distance_m: float | None = None
@@ -239,7 +239,7 @@ def punch(user: User, payload) -> dict:
     try:
         if not matcher.liveness_ok(image_bytes):
             _log_punch(user, action, False, reason="liveness_failed", latitude=lat, longitude=lng)
-            raise HTTPException(status_code=403, detail="Liveness check pass nahi hua")
+            raise HTTPException(status_code=403, detail="Liveness check failed")
     except FaceEngineError as exc:
         raise HTTPException(status_code=503, detail=f"Face engine error: {exc}")
 
@@ -248,10 +248,10 @@ def punch(user: User, payload) -> dict:
         embedding = matcher.embed(image_bytes)
     except MultipleFacesError:
         _log_punch(user, action, False, reason="multiple_faces", latitude=lat, longitude=lng)
-        raise HTTPException(status_code=422, detail="Ek hi photo mein ek hi chehra hona chahiye")
+        raise HTTPException(status_code=422, detail="Each photo must contain exactly one face")
     except NoFaceError:
         _log_punch(user, action, False, reason="no_face", latitude=lat, longitude=lng)
-        raise HTTPException(status_code=422, detail="Photo mein chehra nahi mila")
+        raise HTTPException(status_code=422, detail="No face found in photo")
     except FaceEngineError as exc:
         raise HTTPException(status_code=503, detail=f"Face engine error: {exc}")
 
@@ -265,7 +265,7 @@ def punch(user: User, payload) -> dict:
         )
         raise HTTPException(
             status_code=403,
-            detail=f"Face match nahi hua (score {best_score:.2f}, "
+            detail=f"Face match failed (score {best_score:.2f}, "
             f"limit {settings.FACE_MATCH_THRESHOLD})",
         )
 
@@ -277,7 +277,7 @@ def punch(user: User, payload) -> dict:
                 user, action, False, reason="already_punched_in",
                 score=best_score, latitude=lat, longitude=lng,
             )
-            raise HTTPException(status_code=409, detail="Aaj ka punch-in ho chuka hai")
+            raise HTTPException(status_code=409, detail="Today's punch-in already completed")
         att = att_svc.apply_check_in(
             user, duty, method="FACE",
             latitude=lat, longitude=lng, accuracy=acc, address=addr,
@@ -290,13 +290,13 @@ def punch(user: User, payload) -> dict:
                 user, action, False, reason="no_punch_in",
                 score=best_score, latitude=lat, longitude=lng,
             )
-            raise HTTPException(status_code=409, detail="Punch-in nahi mila — pehle punch-in karein")
+            raise HTTPException(status_code=409, detail="No punch-in found — punch in first")
         if today_att.punch_out_at is not None:
             _log_punch(
                 user, action, False, reason="already_punched_out",
                 score=best_score, latitude=lat, longitude=lng,
             )
-            raise HTTPException(status_code=409, detail="Aaj ka punch-out ho chuka hai")
+            raise HTTPException(status_code=409, detail="Today's punch-out already completed")
         att = att_svc.apply_check_out(
             user, duty, method="FACE",
             latitude=lat, longitude=lng, accuracy=acc, address=addr,

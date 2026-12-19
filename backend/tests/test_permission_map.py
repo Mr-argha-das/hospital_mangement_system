@@ -18,7 +18,7 @@ def _admin_paths() -> list[str]:
 
 def test_every_admin_route_maps_to_module():
     paths = _admin_paths()
-    assert paths, "koi /admin route hi nahi?"
+    assert paths, "no /admin routes found?"
     unmapped = []
     for p in paths:
         mod = module_for_path(p)

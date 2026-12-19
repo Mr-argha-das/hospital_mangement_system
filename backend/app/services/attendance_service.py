@@ -92,9 +92,9 @@ def apply_check_out(
         if duty is not None and duty.check_in is not None:
             att.punch_in_at = duty.check_in
         else:
-            raise HTTPException(status_code=409, detail="Punch-in nahi mila — pehle punch-in karein")
+            raise HTTPException(status_code=409, detail="No punch-in found — punch in first")
     if att.punch_out_at is not None:
-        raise HTTPException(status_code=409, detail="Aaj ka punch-out ho chuka hai")
+        raise HTTPException(status_code=409, detail="Today's punch-out already completed")
 
     att.punch_out_at = utcnow()
     att.method = method

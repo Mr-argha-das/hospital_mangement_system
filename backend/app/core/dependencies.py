@@ -2,7 +2,7 @@
 
 Har protected route yahan se guzarta hai:
   token decode -> user lookup -> is_active check -> token_version (kill-switch) check.
-Koi bhi fail -> 401 {"detail": ...} (app 401 par token clear karke login par bhejta hai).
+Any failure -> 401 {"detail": ...} (the app clears the token on 401 and redirects to login).
 """
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer

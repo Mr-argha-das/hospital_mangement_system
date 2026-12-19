@@ -40,9 +40,10 @@ def main() -> int:
     if dep not in src:
         m = re.search(r"^dependencies\s*\{", src, re.M)
         if m is None:
-            print("ERROR: dependencies block not found", file=sys.stderr)
-            return 1
-        src = src[: m.end()] + "\n    " + dep + src[m.end() :]
+            # Newer templates omit an empty dependencies block — append one.
+            src = src.rstrip() + "\n\ndependencies {\n    " + dep + "\n}\n"
+        else:
+            src = src[: m.end()] + "\n    " + dep + src[m.end() :]
         changed = True
 
     open(path, "w").write(src)

@@ -49,10 +49,20 @@ jobs:
           fi
 
       - name: Analyze (report only — build/tests are the gate)
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee /tmp/analyze.log || {
+            echo "::error title=flutter analyze errors::$(grep -E 'error •' /tmp/analyze.log | head -30 | tr '\n' ' | ')"
+            true
+          }
 
       - name: Run tests
-        run: flutter test
+        run: |
+          set -o pipefail
+          if ! flutter test 2>&1 | tee /tmp/test.log; then
+            echo "::error title=flutter test failed::$(grep -E 'FAILED|Expected:|Actual:|Exception|error' /tmp/test.log | head -25 | tr '\n' ' | ')"
+            exit1
+          fi
 
       # Platform scaffolding is not committed (repo stays lean) — generate
       # the Android project here. App runs without google-services.json:
@@ -67,7 +77,12 @@ jobs:
             android/app/src/main/AndroidManifest.xml
 
       - name: Build release APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in 2>&1 | tee /tmp/build.log; then
+            echo "::error title=build failed::$(grep -E 'error:|FAILURE|Exception|What went wrong' -A3 /tmp/build.log | head -40 | tr '\n' ' | ')"
+            exit1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

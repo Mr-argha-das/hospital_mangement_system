@@ -172,6 +172,79 @@ def test_phone_cleaning_rules():
     assert phone == "9924216218" and alt == ["8238522877"]
 
 
+def test_none_text_values_are_null():
+    """Spec: empty = blank ya text 'None' — error NAHI, null ho jata hai."""
+    from app.services.import_service.dry_run import _age, _float_or_none
+    assert _age("None") is None
+    assert _age("") is None
+    assert _age(None) is None
+    assert _age("45") == 45.0
+    assert _float_or_none("None") is None
+    assert _float_or_none("  ") is None
+    assert _float_or_none("12.5") == 12.5
+    with pytest.raises(Exception):
+        _age("abc")
+
+
+def test_refs_resolve_via_profile_ids(tmp_path):
+    """Spec rule 8: nurse ref = nurse_profile id, patient ref = user id
+    dono chalte hain — canonical id par rewrite hota hai."""
+    O = _o
+    data = make_workbook_bytes({
+        "user": [
+            ["_id", "role", "phone", "name"],
+            [O(1), "NURSE", "9876543210", "Sita"],
+            [O(2), "PATIENT", "9123456789", "Ravi"],
+        ],
+        "nurse_profile": [
+            ["_id", "user", "nurse_type"],
+            [O(31), O(1), "GNM"],
+        ],
+        "patient_profile": [
+            ["_id", "user", "name", "service_end"],
+            [O(21), O(2), "Ravi", None],
+        ],
+        # attendance.nurse = PROFILE id (not user id)
+        "nurse_attendance": [
+            ["_id", "nurse", "date", "method"],
+            [O(41), O(31), "2024-05-01", "FACE"],
+        ],
+        # vitals.patient = USER id (not profile id)
+        "patient_vitals": [
+            ["_id", "patient", "bp", "pulse"],
+            [O(51), O(2), "120/80", "None"],
+        ],
+        # duty: nurse = profile id, patient = user id (dono alag)
+        "nurse_duty": [
+            ["_id", "nurse", "patient", "duty_type", "shift",
+             "care_role", "duty_start", "duty_end", "latitude"],
+            [O(61), O(31), O(2), "10HR", "DAY", "NURSING",
+             "2024-05-01", "2024-05-05", "None"],
+        ],
+    })
+    batch = _run_import(tmp_path, data)
+    assert batch.status == ImportBatch.STATUS_DONE, batch.error_message
+    assert batch.error_count == 0, batch.counters
+
+    nurse_user = User.objects(phone="9876543210").first()
+    patient_user = User.objects(phone="9123456789").first()
+    profile = PatientProfile.objects(user=patient_user).first()
+
+    att = NurseAttendance.objects.first()
+    assert att is not None and att.nurse.id == nurse_user.id
+
+    from app.models.patient import PatientVitals
+    vit = PatientVitals.objects.first()
+    assert vit is not None and vit.patient.id == profile.id
+    assert vit.pulse is None                    # "None" text -> null
+
+    duty = NurseDuty.objects.first()
+    assert duty is not None
+    assert duty.nurse.id == nurse_user.id       # profile id -> user rewrite
+    assert duty.patient.id == profile.id        # user id -> profile rewrite
+    assert duty.latitude is None
+
+
 def test_masking_rules():
     assert mask_value("123456789012") == "****9012"
     assert mask_value(None) is None

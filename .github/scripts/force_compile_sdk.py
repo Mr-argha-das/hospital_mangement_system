@@ -42,9 +42,11 @@ def bump(src: str) -> tuple[str, int]:
         return f"{match.group(1)}{TARGET}"
 
     # numeric: compileSdk =34 / compileSdkVersion34 / compileSdkVersion =34
+    # / Groovy command-syntax `compileSdk 34`
     out = re.sub(r"(compileSdk\s*=\s*)(\d+)", repl, src)
     out = re.sub(r"(compileSdkVersion\s*=\s*)(\d+)", repl, out)
     out = re.sub(r"(compileSdkVersion[ \t]+)(\d+)", repl, out)
+    out = re.sub(r"(compileSdk[ \t]+)(\d+)", repl, out)
     # safeExt default: safeExt.get("compileSdkVersion",34)
     out = re.sub(r'(safeExt\.get\(\s*"compileSdkVersion"\s*,\s*)(\d+)', safe_ext, out)
     # dynamic (identifier) compileSdk value -> force TARGET;
@@ -115,10 +117,11 @@ def main() -> int:
             hits += n
             print(f"  patched {path} ({n} value(s))")
         if "file_picker" in path:
-            # diagnostic: show every compileSdk line in file_picker's build file
+            # diagnostic: dump file_picker's whole build file (small)
+            print(f"  file_picker> BEGIN {path}")
             for line in out.splitlines():
-                if "compileSdk" in line:
-                    print(f"  file_picker> {path}: {line.strip()}")
+                print(f"  file_picker> {line}")
+            print(f"  file_picker> END {path}")
 
     print(f"compileSdk>= {TARGET}: {hits} value(s) in {patched} file(s)")
     return 0

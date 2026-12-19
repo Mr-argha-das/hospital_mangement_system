@@ -488,6 +488,35 @@ def test_closed_patients_excluded_from_picker_and_kpi(tmp_path):
     #    (route test neeche UI flow mein)
 
 
+def test_python_repr_json_and_tz_dates(tmp_path):
+    """Old export: documents Python-repr (single quotes) + tz dates —
+    dono ab import hote hain; end date <= aaj => CLOSED derived."""
+    data = make_workbook_bytes({
+        "user": [
+            ["_id", "role", "phone", "name"],
+            [_o(1), "PATIENT", "9123456789", "Ravi"],
+        ],
+        "patient_profile": [
+            ["_id", "user", "name", "service_start", "service_end",
+             "documents"],
+            [_o(21), _o(1), "Ravi",
+             "2023-01-01T00:00:00+00:00",       # tz suffix
+             "2024-06-01T00:00:00.000Z",        # Z suffix + ms
+             "[{'title': 'discharge', 'file_url': '/uploads/documents/x.pdf'}]"],
+        ],
+    })
+    batch = _run_import(tmp_path, data)
+    assert batch.status == ImportBatch.STATUS_DONE, batch.error_message
+    assert batch.error_count == 0, batch.counters
+    prof = PatientProfile.objects.first()
+    assert prof is not None
+    assert prof.service_start == date(2023, 1, 1)
+    assert prof.service_end == date(2024, 6, 1)
+    assert prof.status == "CLOSED"             # end <= aaj (2026) -> derived
+    assert len(prof.documents) == 1
+    assert prof.documents[0].title == "discharge"
+
+
 # ================================================================ wizard flow
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
@@ -572,10 +601,27 @@ def test_wizard_flow_upload_preview_report(client):
     assert csv_r.status_code == 200
     assert "9876543210" not in csv_r.text     # phone masked
 
-    # patients list: closed tab par imported closed patient
+    # patients list: closed tab + SERVICE DATES (open/closed verify)
     page = client.get("/admin/patients?status=CLOSED")
     assert page.status_code == 200
     assert "Closed Pat" in page.text
+    assert "Service start" in page.text
+    assert "Service end (derived)" in page.text
+    assert "\u2192 Closed" in page.text        # end date cell shows derivation
+    page_all = client.get("/admin/patients")
+    assert "no end date \u2192 Active" in page_all.text or \
+           "(no end date" in page_all.text
+
+    # detail page: service window + derived note
+    m = re.search(r'/admin/patients/([0-9a-f]{24})', page.text)
+    assert m, "patient detail link nahi mili"
+    detail = client.get(f"/admin/patients/{m.group(1)}")
+    assert detail.status_code == 200
+    assert "Service window" in detail.text
+    assert "status CLOSED (derived)" in detail.text
+
+    # report page: error details card (bina CSV download ke)
+    assert "Error details" in rep.text
 
     # audit: upload/start/finish rows exist, PII free
     actions = {a.action for a in AdminAuditLog.objects}

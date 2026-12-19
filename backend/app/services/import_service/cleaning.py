@@ -5,6 +5,7 @@ Rules (spec): ek hi phone normalizer (auth wala `normalize_phone`), True/False
 list/dict, strings trim + internal whitespace collapse. Sensitive fields
 (Aadhaar/bank/IFSC/UPI) preview/report mein MASKED (last 4).
 """
+import ast
 import json
 import re
 from datetime import date, datetime
@@ -72,6 +73,8 @@ def cell_date(v: Any) -> datetime | None:
     s = str(v).strip()
     if not s or s == "None":
         return None
+    # timezone suffix hatao (ISO export: +00:00 / Z)
+    s = re.sub(r"(?:z|[+-]\d{2}:?\d{2})$", "", s, flags=re.IGNORECASE)
     for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d",
                 "%d/%m/%Y", "%d-%m-%Y"):
         try:
@@ -110,7 +113,14 @@ def cell_json(v: Any) -> Any:
     try:
         out = json.loads(s)
     except (ValueError, TypeError):
-        raise CellError("invalid JSON text")
+        # OLD EXPORT kabhi Python-repr deta hai (single quotes) — safe
+        # literal_eval se repair (kabhi code execute nahi hota)
+        try:
+            out = ast.literal_eval(s)
+        except (ValueError, SyntaxError):
+            raise CellError("invalid JSON text")
+    if isinstance(out, tuple):
+        out = list(out)
     if not isinstance(out, (list, dict)):
         raise CellError("expected JSON list/object")
     return out

@@ -82,6 +82,29 @@ banaye sab documents delete kar diye gaye.</div>
   </div></div>
 </div>
 
+{% if error_rows %}
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">Error details (pehli {{ error_rows|length }})</div>
+    <div class="muted">Poori list CSV mein</div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Sheet</th><th>Row</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for e in error_rows %}
+        <tr>
+          <td>{{ e.sheet }}</td>
+          <td>{{ e.row }}</td>
+          <td><span class="badge badge-danger">{{ e.msg }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head"><div class="card-title">Per-sheet counters</div></div>
   <div class="table-wrap">

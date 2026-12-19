@@ -1,5 +1,7 @@
 """Panel patients module: list/search/create/edit/toggle + assign nurse (duty)
 + assign doctor (DoctorVisit link)."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -39,7 +41,10 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
             "title": "Patients",
             "columns": [
                 ("name", "Name"), ("phone", "Phone"), ("age", "Age"),
-                ("gender", "Gender"), ("status", "Status"), ("created", "Joined"),
+                ("gender", "Gender"), ("status", "Status"),
+                ("service_start", "Service start"),
+                ("service_end", "Service end (derived)"),
+                ("created", "Joined"),
             ],
             "rows": rows, "total": total, "page": page, "page_size": page_size,
             "path": "/admin/patients",
@@ -90,6 +95,7 @@ def patient_detail(request: Request, patient_id: str, user: User = Depends(modul
         for d in DoctorProfile.objects().order_by("created_at").limit(500)
     ]
     ctx = {
+        "today": date.today(),
         "profile": profile,
         "owner": profile.user,
         "duties": duties,

@@ -1,4 +1,4 @@
-/// OTP verify —1s countdown timer (tests: pumpAndSettle NAV ke baad NAHI).
+/// OTP verify —1s countdown timer (tests: do NOT pumpAndSettle after navigation).
 import 'dart:async';
 
 import 'package:flutter/material.dart';

@@ -6,6 +6,7 @@ import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/core/bootstrap/role_home.dart';
 import 'package:wecare_newapp/features/notifications/notifications_inbox.dart';
+import 'package:wecare_newapp/utils/datetime_fmt.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   const PatientHomeScreen({super.key});
@@ -19,6 +20,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   List<Map<String, dynamic>> _docs = const [];
   List<Map<String, dynamic>> _vitals = const [];
   List<Map<String, dynamic>> _nurses = const [];
+  List<Map<String, dynamic>> _notes = const [];
+  List<Map<String, dynamic>> _meds = const [];
   bool _loading = true;
   String? _error;
 
@@ -39,6 +42,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         ApiClient.get('/patient/me/documents'),
         ApiClient.get('/patient/vitals/history'),
         ApiClient.get('/patient/nurses/list'),
+        ApiClient.get('/patient/note/list'),
+        ApiClient.get('/patient/medication/list'),
       ]);
       if (!mounted) return;
       setState(() {
@@ -47,6 +52,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         _docs = _asList(r[1], 'documents');
         _vitals = _asList(r[2], 'vitals');
         _nurses = _asList(r[3], 'nurses');
+        _notes = _asList(r[4], 'notes');
+        _meds = _asList(r[5], 'medications');
         _loading = false;
       });
     } on ApiError catch (e) {
@@ -63,6 +70,79 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
       ((j[key] as List?) ?? (j['items'] as List?) ?? const [])
           .map((e) => (e as Map).cast<String, dynamic>())
           .toList();
+
+  Future<void> _editProfile() async {
+    final name = TextEditingController(
+        text: _profile?['name']?.toString() ?? '');
+    final age = TextEditingController(
+        text: _profile?['age']?.toString() ?? '');
+    final gender = TextEditingController(
+        text: _profile?['gender']?.toString() ?? '');
+    final address = TextEditingController(
+        text: _profile?['address']?.toString() ?? '');
+    final diagnosis = TextEditingController(
+        text: _profile?['diagnosis']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Name')),
+              TextField(
+                  controller: age,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Age')),
+              TextField(
+                  controller: gender,
+                  decoration:
+                      const InputDecoration(labelText: 'Gender')),
+              TextField(
+                  controller: address,
+                  decoration:
+                      const InputDecoration(labelText: 'Address')),
+              TextField(
+                  controller: diagnosis,
+                  decoration: const InputDecoration(
+                      labelText: 'Diagnosis')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ApiClient.put('/patient/profile/update', body: {
+        if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
+        if (age.text.trim().isNotEmpty)
+          'age': double.tryParse(age.text.trim()),
+        if (gender.text.trim().isNotEmpty)
+          'gender': gender.text.trim(),
+        if (address.text.trim().isNotEmpty)
+          'address': address.text.trim(),
+        if (diagnosis.text.trim().isNotEmpty)
+          'diagnosis': diagnosis.text.trim(),
+      });
+      await _load();
+    } on ApiError catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
 
   Future<void> _addDocument() async {
     final title = TextEditingController();
@@ -162,6 +242,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                 if (_profile?['diagnosis'] != null)
                   _profile!['diagnosis'].toString(),
               ].join(' · ')),
+              trailing: IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                tooltip: 'Edit profile',
+                onPressed: _editProfile,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -173,13 +258,14 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                 if (_docs.isEmpty)
                   const ListTile(
                     leading: Icon(Icons.folder_open_outlined),
-                    title: Text('Koi document nahi'),
+                    title: Text('No documents yet'),
                   ),
                 for (final d in _docs)
                   ListTile(
                     leading: const Icon(Icons.description_outlined),
                     title: Text(d['title']?.toString() ?? 'Document'),
-                    subtitle: Text(d['uploaded_at']?.toString() ?? ''),
+                    subtitle:
+                        Text(shortDateTime(d['uploaded_at']?.toString())),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline,
                           color: AppColors.danger),
@@ -200,7 +286,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           const SizedBox(height: 6),
           Card(
             child: _vitals.isEmpty
-                ? const ListTile(title: Text('Koi vitals record nahi'))
+                ? const ListTile(title: Text('No vitals records yet'))
                 : Column(
                     children: [
                       for (final v in _vitals.take(8))
@@ -219,8 +305,59 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             style: const TextStyle(fontSize: 13),
                           ),
                           subtitle: Text(
-                              v['recorded_at']?.toString() ?? '',
+                              shortDateTime(v['recorded_at']?.toString()),
                               style: const TextStyle(fontSize: 11)),
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+          Text('Daily notes', style: text.titleMedium),
+          const SizedBox(height: 6),
+          Card(
+            child: _notes.isEmpty
+                ? const ListTile(title: Text('No notes yet'))
+                : Column(
+                    children: [
+                      for (final n in _notes.take(6))
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.sticky_note_2_outlined,
+                              size: 20),
+                          title: Text(n['content']?.toString() ?? '',
+                              style: const TextStyle(fontSize: 13)),
+                          subtitle: Text(
+                              shortDateTime(n['recorded_at']?.toString()),
+                              style: const TextStyle(fontSize: 11)),
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+          Text('Medicines', style: text.titleMedium),
+          const SizedBox(height: 6),
+          Card(
+            child: _meds.isEmpty
+                ? const ListTile(title: Text('No medicines yet'))
+                : Column(
+                    children: [
+                      for (final m in _meds.take(6))
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.medication_outlined,
+                              size: 20, color: AppColors.primary),
+                          title: Text(
+                              m['medicine_name']?.toString() ?? 'Medicine',
+                              style: const TextStyle(fontSize: 13)),
+                          subtitle: Text(
+                            [
+                              if (m['dosage'] != null)
+                                m['dosage'].toString(),
+                              if (m['frequency'] != null)
+                                m['frequency'].toString(),
+                            ].join(' · '),
+                            style: const TextStyle(fontSize: 11),
+                          ),
                         ),
                     ],
                   ),
@@ -230,7 +367,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           const SizedBox(height: 6),
           Card(
             child: _nurses.isEmpty
-                ? const ListTile(title: Text('Koi nurse assign nahi'))
+                ? const ListTile(title: Text('No nurse assigned yet'))
                 : Column(
                     children: [
                       for (final n in _nurses)

@@ -31,7 +31,7 @@ class _RelativeHomeScreenState extends State<RelativeHomeScreen> {
   Future<void> _requestData() async {
     final pid = _patientId.text.trim();
     if (pid.isEmpty) {
-      setState(() => _error = 'Patient ID daalein');
+      setState(() => _error = 'Enter the patient ID');
       return;
     }
     setState(() {
@@ -71,7 +71,7 @@ class _RelativeHomeScreenState extends State<RelativeHomeScreen> {
   Future<void> _viewData() async {
     final pid = _patientId.text.trim();
     if (pid.isEmpty) {
-      setState(() => _error = 'Patient ID daalein');
+      setState(() => _error = 'Enter the patient ID');
       return;
     }
     setState(() {
@@ -125,7 +125,7 @@ class _RelativeHomeScreenState extends State<RelativeHomeScreen> {
                         controller: _patientId,
                         decoration: const InputDecoration(
                           labelText: 'Patient ID *',
-                          helperText: 'Patient card par diya gaya ID',
+                          helperText: 'ID shown on the patient card',
                         ),
                       ),
                       const SizedBox(height: 10),

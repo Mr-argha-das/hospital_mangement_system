@@ -1,5 +1,5 @@
-/// API base URL — SIRF yahan, build time par `--dart-define` se.
-/// Secrets/keys yahan KABHI nahi.
+/// API base URL — ONLY here, at build time via `--dart-define`.
+/// Secrets/keys are NEVER committed here.
 ///
 ///   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 const String kApiBaseUrl = String.fromEnvironment(

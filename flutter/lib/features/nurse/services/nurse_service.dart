@@ -22,7 +22,7 @@ class NurseService {
       if (email != null && email.isNotEmpty) 'email': email,
       if (nurseType != null && nurseType.isNotEmpty) 'nurse_type': nurseType,
     });
-    //201 {detail, user_id} — NO token; wizard auto-login karega.
+    //201 {detail, user_id} — NO token; the wizard auto-logs in after.
   }
 
   Future<NurseProfileMe> myProfile() async {
@@ -147,6 +147,10 @@ class NurseService {
       ApiClient.post('/nurse/patients/$patientId/medications', body: body);
 
   // ------------------------------------------------------------ salary
+  /// Payslip PDF (own only) — GET /api/nurse/salary/{month}/payslip.
+  Future<List<int>> payslip(String month) =>
+      ApiClient.getBytes('/api/nurse/salary/$month/payslip');
+
   Future<List<SalaryRecord>> salaries() async {
     final j = await ApiClient.get('/nurse/salary/my');
     return _mapList(j, 'salaries', SalaryRecord.fromJson);
@@ -156,6 +160,15 @@ class NurseService {
   Future<Map<String, dynamic>> advanceRequest(int amountPaise) =>
       ApiClient.post('/nurse/salary/advance-request',
           body: {'amount': amountPaise});
+
+  // ------------------------------------------------------------ medicines
+  /// Medicine master search (any logged-in role) — GET /md?q=.
+  Future<List<Map<String, dynamic>>> searchMedicines(String q) async {
+    final j = await ApiClient.get('/md', query: {'q': q});
+    return ((j['medicines'] as List?) ?? const [])
+        .map((e) => (e as Map).cast<String, dynamic>())
+        .toList();
+  }
 
   // ------------------------------------------------------------ helpers
   static List<T> _mapList<T>(
@@ -169,7 +182,7 @@ class NurseService {
 }
 
 /// File -> data URI (spec: docs/photos `data:image/...;base64,...`).
-/// NOTE: server par UPLOAD endpoint nahi hai (Open Question) — PUT
+/// NOTE: server has no UPLOAD endpoint (Open Question) — PUT
 /// self-signup/update isi format me accept karta hai.
 Future<String> fileToDataUri(File file) async {
   final bytes = await file.readAsBytes();

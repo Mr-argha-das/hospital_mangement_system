@@ -5,6 +5,7 @@ import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/nurse/models/nurse_models.dart';
 import 'package:wecare_newapp/features/nurse/services/nurse_service.dart';
+import 'package:wecare_newapp/utils/datetime_fmt.dart';
 
 class VisitsScreen extends StatefulWidget {
   const VisitsScreen({super.key});
@@ -54,8 +55,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
     if (_patients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Pehle duty check-in karein (assigned patients '
-                'wahi dikhte hain)')),
+            content: Text('Check in for duty first (assigned patients '
+                'appear there)')),
       );
       return;
     }
@@ -154,8 +155,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           children: const [
                             SizedBox(height: 200),
                             Center(
-                              child: Text('Koi visit nahi — upar se start '
-                                  'karein'),
+                              child: Text('No visits yet — start one from the '
+                                  'button above'),
                             ),
                           ],
                         )
@@ -180,9 +181,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
                               subtitle: Text([
                                 v.status,
                                 if (v.startedAt != null)
-                                  'started ${v.startedAt}',
+                                  'started ${shortDateTime(v.startedAt)}',
                                 if (v.completedAt != null)
-                                  'done ${v.completedAt}',
+                                  'done ${shortDateTime(v.completedAt)}',
                                 if (v.note != null && v.note!.isNotEmpty)
                                   v.note!,
                               ].join(' · ')),

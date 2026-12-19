@@ -6,6 +6,7 @@ import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/nurse/models/nurse_models.dart';
 import 'package:wecare_newapp/features/nurse/services/nurse_service.dart';
+import 'package:wecare_newapp/utils/pdf_opener.dart';
 
 String paiseToRupees(num paise) {
   final r = paise / 100;
@@ -84,7 +85,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
     final rupees = double.tryParse(ctrl.text.trim());
     if (rupees == null || rupees <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Valid amount daalein')),
+        const SnackBar(content: Text('Enter a valid amount')),
       );
       return;
     }
@@ -97,6 +98,22 @@ class _SalaryScreenState extends State<SalaryScreen> {
         );
       }
       await _load();
+    } on ApiError catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _openPayslip(String month) async {
+    try {
+      final bytes = await _svc.payslip(month);
+      final ok = await PdfOpener.openBytes(bytes, 'payslip-$month.pdf');
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not open payslip PDF')));
+      }
     } on ApiError catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -129,7 +146,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   ),
                 )
               : _items.isEmpty
-                  ? const Center(child: Text('Koi salary record nahi'))
+                  ? const Center(child: Text('No salary records yet'))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(
@@ -147,12 +164,25 @@ class _SalaryScreenState extends State<SalaryScreen> {
                               'Deductions ${paiseToRupees(s.deductions)}',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            trailing: Chip(
-                              label: Text(s.status,
-                                  style: const TextStyle(fontSize: 11)),
-                              backgroundColor: s.status == 'PAID'
-                                  ? AppColors.successSoft
-                                  : AppColors.warningSoft,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Chip(
+                                  label: Text(s.status,
+                                      style: const TextStyle(fontSize: 11)),
+                                  backgroundColor: s.status == 'PAID'
+                                      ? AppColors.successSoft
+                                      : AppColors.warningSoft,
+                                ),
+                                IconButton(
+                                  tooltip: 'Payslip PDF',
+                                  icon: const Icon(
+                                      Icons.picture_as_pdf_outlined,
+                                      size: 20),
+                                  onPressed: () =>
+                                      _openPayslip(s.month),
+                                ),
+                              ],
                             ),
                           );
                         },

@@ -166,7 +166,7 @@ class _PatientDetailScreenState extends State<PatientDetailScreen>
             controller: ctrl,
             maxLines: 4,
             decoration:
-                const InputDecoration(hintText: 'Observation likhein...')),
+                const InputDecoration(hintText: 'Write an observation...')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -301,7 +301,7 @@ class _PatientDetailScreenState extends State<PatientDetailScreen>
               default:
                 ScaffoldMessenger.of(ctx).showSnackBar(
                   const SnackBar(
-                      content: Text('Profile tab par action nahi hai')),
+                      content: Text('No action on the Profile tab')),
                 );
             }
           },
@@ -340,7 +340,7 @@ class _PatientDetailScreenState extends State<PatientDetailScreen>
           // vitals
           _list(
             items: _vitals,
-            empty: 'Koi vitals record nahi',
+            empty: 'No vitals records yet',
             title: (v) =>
                 'BP ${v.bp ?? "—"} · Pulse ${v.pulse?.round() ?? "—"}',
             subtitle: (v) => [
@@ -354,14 +354,14 @@ class _PatientDetailScreenState extends State<PatientDetailScreen>
           // notes
           _list(
             items: _notes,
-            empty: 'Koi note nahi',
+            empty: 'No notes yet',
             title: (n) => n.content ?? '',
             subtitle: (n) => n.recordedAt ?? '',
           ),
           // meds
           _list(
             items: _meds,
-            empty: 'Koi medicine add nahi',
+            empty: 'No medicines added yet',
             title: (m) => m.medicineName ?? 'Medicine',
             subtitle: (m) => [
               if (m.dosage != null) m.dosage,

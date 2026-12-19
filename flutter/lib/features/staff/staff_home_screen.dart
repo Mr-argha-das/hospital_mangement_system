@@ -63,7 +63,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
             _profile!['expected_salary']?.toString() ?? '';
       }
     } on ApiError catch (e) {
-      //404 = koi application nahi — form dikha do
+      //404 = no application yet — show the form
       if (mounted) {
         setState(() {
           _profile = null;
@@ -77,7 +77,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   Future<void> _submitApplication() async {
     if (_fullName.text.trim().isEmpty || _email.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Name aur email zaroori hain')),
+        const SnackBar(content: Text('Name and email are required')),
       );
       return;
     }

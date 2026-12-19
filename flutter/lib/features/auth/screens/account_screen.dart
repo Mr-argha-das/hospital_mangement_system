@@ -88,7 +88,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         secondary: const Icon(Icons.fingerprint),
                         title: const Text('Biometric lock'),
                         subtitle: const Text(
-                            'App open par fingerprint/face ask karein'),
+                            'Ask for fingerprint/face when opening the app'),
                         value: _biometricOn,
                         onChanged: _toggleBiometric,
                       ),

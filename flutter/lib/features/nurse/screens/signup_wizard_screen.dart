@@ -1,12 +1,12 @@
 /// Nurse self-signup wizard —5 steps, local draft progress, ONE POST at
 /// submit + auto-login (login-password).
 ///
-/// AADHAAR (user requirement): OTP logic NAHI — sirf **front + back photo**
-/// (camera/gallery) + aadhaar number. Signature consent screen par draw
-/// hoga (yahan nahi).
+/// AADHAAR (user requirement): NO OTP logic — only **front + back photo**
+/// (camera/gallery) + aadhaar number. The signature is drawn on the
+/// will happen (not here).
 ///
 /// Documents: pickers local selection + notice (server upload endpoint
-/// nahi hai — Open Question; data-URI PUT/POST accept hota hai).
+/// does not exist — Open Question; data-URI PUT/POST accepts it).
 import 'dart:convert';
 import 'dart:io';
 
@@ -222,7 +222,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
         SnackBar(
           content: Text(
             '$label selected: ${f.name} (server upload endpoint pending — '
-            'file abhi sirf naam se save hai)',
+            'the file is currently saved by name only)',
           ),
         ),
       );
@@ -245,18 +245,18 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
         if (_nurseType.trim().isEmpty) return 'Select nurse type';
         return null;
       case 2:
-        // AADHAAR: photo + number — OTP KUCH NAHI (requirement)
+        // AADHAAR: photo + number — NO OTP (requirement)
         if (_aadhaarFrontUri == null) return 'Aadhaar front photo lenein';
         if (_aadhaarBackUri == null) return 'Aadhaar back photo lenein';
         final num = _aadhaarNumber.text.trim();
         if (num.isNotEmpty && !RegExp(r'^\d{12}$').hasMatch(num)) {
-          return 'Aadhaar number12-digit hona chahiye (ya khali chhorein)';
+          return 'Aadhaar number must be12 digits (or leave it empty)';
         }
         return null;
       case 3:
         if (_bankName.text.trim().isNotEmpty &&
             _accountNo.text.trim().isEmpty) {
-          return 'Account number enter karein (bank ke saath)';
+          return 'Enter the account number (along with the bank)';
         }
         return null;
       default:
@@ -482,7 +482,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             controller: _password,
             obscureText: true,
             decoration: const InputDecoration(
-                labelText: 'Password * (min8 — OTP login bhi chalega)'),
+                labelText: 'Password * (min8 — OTP login also works)'),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -525,7 +525,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           ),
         ];
       case 2:
-        // AADHAAR — photo front/back + number; OTP BILKUL NAHI
+        // AADHAAR — front/back photo + number; NO OTP AT ALL
         return [
           Card(
             child: Padding(
@@ -537,8 +537,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Aadhaar verify: sirf front + back photo. '
-                      'Koi OTP nahi — admin app par verify karega.',
+                      'Aadhaar verification: front + back photo only. '
+                      'No OTP — the admin verifies it from the app.',
                       style: text.bodySmall,
                     ),
                   ),
@@ -573,7 +573,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             maxLength: 12,
             decoration: const InputDecoration(
               labelText: 'Aadhaar number (optional)',
-              helperText: '12 digit — khali chhod sakte hain',
+              helperText: '12 digits — you can leave it empty',
               counterText: '',
             ),
           ),
@@ -612,9 +612,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'Documents select karein (device se). Server upload '
-                'endpoint pending hai — abhi selection naam se save '
-                'hoti hai; admin manually laga denge.',
+                'Select documents (from your device). The server upload '
+                'endpoint is pending — for now the selection is saved by '
+                'name only; the admin will attach them manually.',
                 style: text.bodySmall,
               ),
             ),
@@ -659,8 +659,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Submit ke baad aap auto-login ho jayenge aur consent '
-            'screen par e-signature karna hoga.',
+            'After submitting you will be auto-logged in and the consent '
+            'screen will ask for your e-signature.',
             style: text.bodySmall,
           ),
         ];

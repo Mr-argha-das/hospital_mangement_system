@@ -1,5 +1,5 @@
 /// Drawn signature pad — screen par sign → PNG data-URI.
-/// Spec: nurse IMAGE upload NAHI karega; yahan draw karke save hota hai.
+/// Spec: the nurse does NOT upload an IMAGE; it is drawn and saved here.
 import 'dart:convert';
 import 'dart:ui' as ui;
 

@@ -1,5 +1,5 @@
 /// Biometric lock screen — app foreground par (account toggle ON ho to)
-/// authenticate karo; fail par login (session yahan NAHI clear hota).
+/// authenticate; on failure go to login (session is NOT cleared here).
 import 'package:flutter/material.dart';
 
 import 'package:wecare_newapp/core/theme/app_theme.dart';

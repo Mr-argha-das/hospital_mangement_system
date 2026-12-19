@@ -69,8 +69,8 @@ class _PatientsScreenState extends State<PatientsScreen> {
                 )
               : _items.isEmpty
                   ? const Center(
-                      child: Text('Assigned patients koi nahi (duty lene '
-                          'par dikhte hain)'),
+                      child: Text('No assigned patients yet (they appear after '
+                          'duty check-in)'),
                     )
                   : RefreshIndicator(
                       onRefresh: _load,

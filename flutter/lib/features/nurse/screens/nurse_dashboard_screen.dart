@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:wecare_newapp/config/feature_flags.dart';
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/auth/providers/auth_provider.dart';
@@ -74,8 +75,8 @@ class _NurseDashboardScreenState
             visits.where((v) => v.status == 'ACTIVE').length;
         _loading = false;
       });
-      // pinger state sync
-      if (duty.checkedIn) {
+      // pinger state sync (flag-gated)
+      if (duty.checkedIn && kEnableBackgroundLocation) {
         AttendancePinger.instance.start();
       } else {
         AttendancePinger.instance.stop();
@@ -155,7 +156,7 @@ class _NurseDashboardScreenState
                       color: AppColors.warning),
                   title: const Text('Consent pending'),
                   subtitle:
-                      const Text('E-signature complete karo (screen par)'),
+                      const Text('Complete e-signature (sign on the screen)'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const ConsentScreen()),
                 ),
@@ -226,7 +227,7 @@ class _NurseDashboardScreenState
                     ] else if (!checkedIn) ...[
                       const SizedBox(height: 8),
                       const Text(
-                        'Consent signed hone par check-in enabled hota hai.',
+                        'Check-in becomes available once the consent is signed.',
                         style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13),
@@ -303,14 +304,16 @@ class _NurseDashboardScreenState
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _open(const SalaryScreen()),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.face_outlined),
-                    title: const Text('Face attendance'),
-                    subtitle: const Text('Enroll / monthly history'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(const FaceEnrollScreen()),
-                  ),
+                  if (kEnableFaceAttendance) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.face_outlined),
+                      title: const Text('Face attendance'),
+                      subtitle: const Text('Enroll / punch / history'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _open(const FaceEnrollScreen()),
+                    ),
+                  ],
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.notifications_outlined),

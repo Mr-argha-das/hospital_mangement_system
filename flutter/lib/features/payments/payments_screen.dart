@@ -2,8 +2,8 @@
 /// Flow: create-order → Razorpay checkout → verify-signature.
 /// Flag OFF = screen sirf status dikhata hai (no payment UI).
 ///
-/// NOTE: Razorpay keys = Open Question (kEnableRazorpay OFF rakha hai
-/// jab tak keys na milen).
+/// NOTE: Razorpay keys = Open Question (kEnableRazorpay stays OFF
+/// until keys are available).
 import 'package:flutter/material.dart';
 
 import 'package:wecare_newapp/config/feature_flags.dart';
@@ -73,7 +73,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         return;
       }
       // Razorpay checkout — razorpay_flutter se
-      // (keys pending → flag ke bina ye path chalta hi nahi)
+      // (keys pending → this path never runs while the flag is off)
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content:
@@ -109,9 +109,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             style: text.titleLarge),
                         const SizedBox(height: 6),
                         const Text(
-                          'Razorpay integration flag OFF hai '
-                          '(kEnableRazorpay=false). Keys milne par '
-                          'enable hoga.',
+                          'The Razorpay integration flag is OFF '
+                          '(kEnableRazorpay=false). Once keys are available it '
+                          'will be enabled.',
                           textAlign: TextAlign.center,
                           style:
                               TextStyle(color: AppColors.textSecondary),
@@ -138,7 +138,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                     Icons.account_balance_wallet_outlined),
                                 title: const Text('Pay joining fee'),
                                 subtitle: const Text(
-                                    'Razorpay se secure payment'),
+                                    'Secure payment via Razorpay'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () =>
                                     _createOrder('joining_fee'),
@@ -151,7 +151,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                               const Card(
                                 child: ListTile(
                                     title:
-                                        Text('Koi payment nahi')),
+                                        Text('No payments yet')),
                               )
                             else
                               for (final o in _orders)

@@ -6,6 +6,7 @@ import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/core/notifications/notification_service.dart';
 import 'package:wecare_newapp/features/auth/services/auth_service.dart';
+import 'package:wecare_newapp/utils/datetime_fmt.dart';
 
 class AppNotification {
   const AppNotification({
@@ -162,7 +163,7 @@ class _NotificationsInboxScreenState
                 )
               : _items.isEmpty
                   ? const Center(
-                      child: Text('Koi notification nahi'),
+                      child: Text('No notifications yet'),
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
@@ -192,7 +193,8 @@ class _NotificationsInboxScreenState
                             subtitle: Text(
                               [
                                 if (n.body != null) n.body!,
-                                if (n.createdAt != null) n.createdAt!,
+                                if (n.createdAt != null)
+                                  shortDateTime(n.createdAt),
                               ].join('\n'),
                               style: const TextStyle(fontSize: 12),
                             ),

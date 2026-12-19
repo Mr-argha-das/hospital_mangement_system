@@ -11,7 +11,7 @@ const bool kEnableFaceAttendance = true;
 const bool kEnableBackgroundLocation = true;
 
 /// Razorpay checkout (create-order -> verify) — flag off par sirf UPI info.
-const bool kEnableRazorpay = false; // keys pending (Open Question) — on karne par checkout enable
+const bool kEnableRazorpay = false; // keys pending (Open Question) — flip to true once keys arrive
 
 /// App version badge — pubspec `version` se MATCH hona chahiye (CI check).
 const String kAppVersionLabel = 'v1.0.0 (1)';

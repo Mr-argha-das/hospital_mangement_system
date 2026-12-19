@@ -1,5 +1,5 @@
 /// Token/session persistence (shared_preferences).
-/// Keys (spec): access_token / user_role / user_id — kabhi rename nahi.
+/// Keys (spec): access_token / user_role / user_id — never rename them.
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TokenStorage {

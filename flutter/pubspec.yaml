@@ -16,16 +16,9 @@ dependencies:
   firebase_messaging: ^15.1.6    # push tokens
   flutter_local_notifications: ^18.0.1
   geolocator: ^13.0.2            # GPS guard + background ping
-  permission_handler: ^11.3.1    # runtime permissions
   image_picker: ^1.1.2           # camera (face + aadhaar photos)
   local_auth: ^2.3.0             # biometric lock
-  razorpay_flutter: ^1.4.0       # payments (flag-gated)
   file_picker: ^8.1.4            # doc pickers (local selection)
-  flutter_html: ^3.0.0           # about/terms HTML
-  fl_chart: ^0.69.2              # dashboard chart
-  flutter_background_service: ^5.0.10  # location ping (checked-in only)
-  url_launcher: ^6.3.1
-  intl: any
   path_provider: ^2.1.4          # temp PDF save (open_filex)
   open_filex: ^4.4.1             # FileProvider ships in-package
 

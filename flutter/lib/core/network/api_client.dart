@@ -1,7 +1,7 @@
 /// HTTP client — har app call isi se (spec rule).
 /// - 15s normal / 60s file timeouts
 /// - har 401 -> session clear + /login redirect (SINGLE navigatorKey),
-///   EXCEPT login screen par (wrong-password 401 wahan normal hai)
+///   EXCEPT on the login screen (a wrong-password 401 is normal there)
 /// - ApiError: {status, message} — message server `detail` se (Hinglish)
 import 'dart:async';
 import 'dart:convert';
@@ -54,7 +54,7 @@ class ApiClient {
   }
 
   static Future<void> _onUnauthorized() async {
-    // Login screen par 401 = wrong password/OTP — session waise bhi nahi
+    //401 on the login screen = wrong password/OTP — no session exists anyway
     if (RouteTracker.current == AppRoutes.login) return;
     await TokenStorage.clear();
     final nav = navigatorKey.currentState;

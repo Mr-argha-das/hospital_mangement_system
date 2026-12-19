@@ -1,6 +1,6 @@
 /// SOS (Step6) —3-SECOND HOLD → POST /sos/trigger
 /// {latitude, longitude, message, patient_id?}.
-/// Location best-effort; permission deny ho to lat/long =0,0 nahi —
+/// Location best-effort; if permission is denied, lat/lng are omitted —
 /// backend ko message bhejte hain accuracy ke bina (contract allows).
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -135,8 +135,8 @@ class _SosScreenState extends State<SosScreen> {
                 Text('SOS SENT', style: text.headlineMedium),
                 const SizedBox(height: 8),
                 const Text(
-                  'Help team ko alert bhej diya gaya hai. '
-                  'Apne paas rahein.',
+                  'The help team has been alerted. '
+                  'Stay where you are.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -148,7 +148,7 @@ class _SosScreenState extends State<SosScreen> {
                 Text('Emergency', style: text.headlineSmall),
                 const SizedBox(height: 8),
                 const Text(
-                  '3 second TAK DABAYE RAKHEIN — SOS alert jayega',
+                  'HOLD FOR3 SECONDS — SOS alert will be sent',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textSecondary),
                 ),

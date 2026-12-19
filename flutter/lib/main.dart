@@ -15,7 +15,7 @@ Future<void> main() async {
     await NotificationService.instance.init();
   } catch (_) {
     // Firebase config (google-services.json) missing ho to app chalega —
-    // push sirf skip honge (spec: dev mein fatal nahi).
+    // pushes are simply skipped (spec: not fatal in dev).
   }
   runApp(const ProviderScope(child: WeCareApp()));
 }

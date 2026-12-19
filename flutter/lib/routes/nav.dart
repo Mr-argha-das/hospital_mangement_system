@@ -1,5 +1,5 @@
 /// Navigation singletons: navigatorKey + RouteTracker (401-skip logic) +
-/// AppRoutes (saare route names — kabhi inline string nahi).
+/// AppRoutes (all route names — never use inline strings).
 import 'package:flutter/material.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();

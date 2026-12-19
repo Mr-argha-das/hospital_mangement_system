@@ -58,12 +58,12 @@ class NotificationService {
   }
 
   /// Current FCM token (inbox login ke baad register karta hai — init
-  /// time auth nahi hota, tab POST401 kha jata tha).
+  /// there is no auth at init time, so that POST used to get401).
   Future<String?> token() async {
     try {
       return await FirebaseMessaging.instance.getToken();
     } catch (_) {
-      return null; // device par Google services nahi
+      return null; // no Google services on this device
     }
   }
 

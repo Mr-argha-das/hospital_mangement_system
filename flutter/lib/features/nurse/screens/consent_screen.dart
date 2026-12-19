@@ -1,4 +1,4 @@
-/// Consent — E-SIGNATURE screen par draw (image upload NAHI),3 checkboxes,
+/// Consent — E-SIGNATURE drawn on screen (NO image upload),3 checkboxes,
 /// salary ₹ → PAISE, sign → POST /nurse/consent/sign → PDF view.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,8 +188,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                          'Aapki consent already signed hai. Badalna ho to '
-                          'admin se contact karein.',
+                          'Your consent is already signed. To change it, '
+                          'contact the admin.',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ] else ...[
@@ -202,10 +202,10 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                                 Text('Terms', style: text.titleMedium),
                                 const SizedBox(height: 6),
                                 const Text(
-                                  'Main bataya gaya kaam apni samajh aur '
-                                  'zimmedari se karunga/karungi. Duty hours, '
-                                  'salary aur payment mode neeche diye gaye '
-                                  'hain. Ye consent sirf is post ke liye hai.',
+                                  'I will perform the assigned work with my own understanding and '
+                                  'responsibility. Duty hours, '
+                                  'salary and payment mode are given below. '
+                                  'This consent is only for this position.',
                                   style: TextStyle(fontSize: 14),
                                 ),
                               ],
@@ -292,8 +292,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text(
-                                      'Main terms & conditions padh chuka '
-                                      'hoon aur samajhta hoon'),
+                                      'I have read and understood the '
+                                      'terms & conditions'),
                                   onChanged: (v) => setState(
                                       () => _acceptTerms = v ?? false),
                                 ),
@@ -302,7 +302,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text(
-                                      'Duty hours aur shifts theek hain'),
+                                      'Duty hours and shifts are acceptable'),
                                   onChanged: (v) =>
                                       setState(() => _acceptDuty = v ?? false),
                                 ),
@@ -311,7 +311,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text(
-                                      'Salary & payment mode manzoor hai'),
+                                      'Salary & payment mode are accepted'),
                                   onChanged: (v) => setState(
                                       () => _acceptPayment = v ?? false),
                                 ),
@@ -326,7 +326,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('E-signature (screen par sign karein)',
+                                Text('E-signature (sign on the screen)',
                                     style: text.titleMedium),
                                 const SizedBox(height: 8),
                                 SignaturePad(

@@ -56,7 +56,7 @@ class AuthService {
   }
 
   /// FCM token register (inbox open par — login ke baad; init-time POST
-  /// auth ke bina401 kha jata tha).
+  /// without auth that POST used to get401).
   Future<void> postFcmToken(String token) async {
     await ApiClient.post('/notification/token', body: {'token': token});
   }

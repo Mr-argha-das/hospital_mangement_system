@@ -1,5 +1,5 @@
 /// Payslip/PDF open — temp save + open_filex (Android7+ FileProvider
-/// in-package aata hai; FileUriExposedException nahi).
+/// ships in-package; no FileUriExposedException).
 import 'dart:io';
 
 import 'package:open_filex/open_filex.dart';

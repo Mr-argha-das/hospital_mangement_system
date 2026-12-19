@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:geolocator/geolocator.dart';
+
+import 'package:wecare_newapp/config/feature_flags.dart';
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/nurse/models/nurse_models.dart';
@@ -116,6 +119,91 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
     });
   }
 
+  // ------------------------------------------------------------ face punch
+  Future<void> _facePunch(String action) async {
+    setState(() => _busy = true);
+    try {
+      final f = await _svc.capturePose();
+      if (f == null) {
+        setState(() => _busy = false);
+        return;
+      }
+      final uri = await fileToDataUriLocal(f);
+      double? lat;
+      double? lng;
+      double? acc;
+      try {
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
+        }
+        if (perm != LocationPermission.denied &&
+            perm != LocationPermission.deniedForever) {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.best,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          lat = pos.latitude;
+          lng = pos.longitude;
+          acc = pos.accuracy;
+        }
+      } catch (_) {
+        // location optional — face punch works without it
+      }
+      final res = await _svc.punch(
+        action: action,
+        imageUri: uri,
+        latitude: lat,
+        longitude: lng,
+        accuracy: acc,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final status = res['status']?.toString() ?? 'OK';
+      final time = res['time']?.toString() ?? '';
+      final score = res['face_score'];
+      final dist = res['distance_m'];
+      showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(action == 'in'
+              ? 'Punch in — $status'
+              : 'Punch out — $status'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Time: ${time.isEmpty ? "—" : time}'),
+              if (score != null)
+                Text('Face score: ${score is num ? score.toStringAsFixed(2) : score}'),
+              if (dist != null)
+                Text('GPS distance: ${dist is num ? dist.toStringAsFixed(0) : dist} m'),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: const Text('OK')),
+          ],
+        ),
+      );
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Face punch failed')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -150,7 +238,7 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
                     : 'Not enrolled yet'),
                 subtitle: Text(enrolled
                     ? 'Enrolled: ${_status!.enrolledAt ?? ""}'
-                    : '6 photos se enroll karein (face punch-in ke liye)'),
+                    : 'Enroll with6 photos (for face punch-in)'),
               ),
             ),
             const SizedBox(height: 12),
@@ -225,6 +313,55 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
                 ),
               ),
             ],
+            if (kEnableFaceAttendance && _poseIndex == 0) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Face punch', style: text.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        enrolled
+                            ? 'Scan your face with the camera to mark attendance.'
+                            : 'Face punch becomes available after enrollment.',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed:
+                                  (enrolled && !_busy && !_loading)
+                                      ? () => _facePunch('in')
+                                      : null,
+                              icon: const Icon(Icons.login, size: 18),
+                              label: const Text('Punch in'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed:
+                                  (enrolled && !_busy && !_loading)
+                                      ? () => _facePunch('out')
+                                      : null,
+                              icon: const Icon(Icons.logout, size: 18),
+                              label: const Text('Punch out'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             // month history
             Row(
@@ -281,7 +418,7 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
             else if (_history != null)
               const Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('Is month koi attendance record nahi',
+                child: Text('No attendance records for this month',
                     style: TextStyle(color: AppColors.textSecondary)),
               ),
           ],

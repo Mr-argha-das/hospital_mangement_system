@@ -1,4 +1,4 @@
-/// Face enrollment service — camera se exactly6 poses →
+/// Face enrollment service — exactly6 poses via camera →
 /// POST /nurse/face/enroll {images:[dataURI×6]}.
 /// Raw photos device par sirf session memory me; server sirf embeddings
 /// store karta hai (contract).
@@ -53,6 +53,23 @@ class FaceEnrollService {
     }
     return ApiClient.post('/nurse/face/enroll', body: {'images': uris});
   }
+
+  /// Face punch — action strictly 'in'|'out'. Response:
+  /// {status, action, time, face_score, distance_m}.
+  Future<Map<String, dynamic>> punch({
+    required String action,
+    required String imageUri,
+    double? latitude,
+    double? longitude,
+    double? accuracy,
+  }) =>
+      ApiClient.post('/nurse/face/punch', body: {
+        'action': action,
+        'image': imageUri,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (accuracy != null) 'accuracy': accuracy,
+      });
 
   Future<FaceStatus> status() async {
     final j = await ApiClient.get('/nurse/face/status');

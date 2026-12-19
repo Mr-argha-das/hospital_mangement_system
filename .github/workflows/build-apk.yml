@@ -76,6 +76,9 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
             android/app/src/main/AndroidManifest.xml
 
+          # flutter_local_notifications requires core library desugaring
+          python3 ../.github/scripts/enable_desugar.py
+
       - name: Build release APK
         run: |
           set -o pipefail

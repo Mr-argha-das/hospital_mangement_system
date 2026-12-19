@@ -43,7 +43,8 @@ void main() {
       final j = await ApiClient.get('/x');
       expect(j['ok'], true);
       expect(seen.headers['Authorization'], 'Bearer tok123');
-      expect(seen.headers['Content-Type'], 'application/json');
+      // GET sends jsonBody:false -> no Content-Type header
+      expect(seen.headers.containsKey('Content-Type'), false);
     });
 
     test('no token -> no Authorization header', () async {
@@ -67,13 +68,14 @@ void main() {
         fail('should throw');
       } on ApiError catch (e) {
         expect(e.status, 401);
-        expect(e.message, 'expired');
+        //401 always maps to the session-expired UX (fixed text)
+        expect(e.message, 'Session expired — please login again');
       }
     });
 
     test('500 detail mapped to ApiError.message', () async {
       ApiClient.httpClient = MockClient((request) async =>
-          http.Response(jsonEncode({'message': 'server bad'}), 500,
+          http.Response(jsonEncode({'detail': 'server bad'}), 500,
               headers: {'content-type': 'application/json'}));
       try {
         await ApiClient.post('/x', body: const {});
@@ -117,9 +119,11 @@ void main() {
 
     test('FastAPI validation error list -> first msg', () async {
       ApiClient.httpClient = MockClient((request) async => http.Response(
-            jsonEncode([
-              {'msg': 'field required', 'loc': ['body', 'x']}
-            ]),
+            jsonEncode({
+              'detail': [
+                {'msg': 'field required', 'loc': ['body', 'x']}
+              ]
+            }),
             422,
             headers: {'content-type': 'application/json'},
           ));

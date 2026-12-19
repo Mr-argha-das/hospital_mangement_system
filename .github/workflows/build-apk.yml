@@ -22,7 +22,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -84,6 +84,8 @@ jobs:
             echo "$SDK_OUT"
             echo "::notice title=compileSdk patch::$(echo "$SDK_OUT" | tr '\n' '|' | cut -c1-4000)"
             [ "$SDK_RC" -eq 0 ] || { echo "::error title=force_compile_sdk failed::exit $SDK_RC"; exit "$SDK_RC"; }
+            # lintVital crashes inside AGP CommentDetector (JDK/lint bug) — not our code
+            python3 ../.github/scripts/disable_lint_vital.py || { echo "::error title=disable_lint_vital failed"; exit 1; }
           } 2>&1 | tee /tmp/gen.log || {
             echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
             exit1

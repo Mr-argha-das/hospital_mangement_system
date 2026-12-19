@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Set up Java17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,7 +32,17 @@ jobs:
         run: flutter --version
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          set -o pipefail
+          if ! flutter pub get 2>&1 | tee /tmp/pubget.log; then
+            {
+              echo "### flutter pub get FAILED"
+              echo '```'
+              tail -n 60 /tmp/pubget.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit1
+          fi
 
       - name: Analyze (report only — build/tests are the gate)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings

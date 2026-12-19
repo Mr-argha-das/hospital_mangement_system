@@ -69,15 +69,20 @@ jobs:
       # Firebase init is try/catch-guarded in lib/main.dart (pushes off).
       - name: Generate Android project (if missing)
         run: |
-          if [ ! -d android ]; then
-            flutter create . --org in.wecare --project-name wecare_newapp --platforms android
-          fi
-          # Friendly launcher label
-          sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
-            android/app/src/main/AndroidManifest.xml
-
-          # flutter_local_notifications requires core library desugaring
-          python3 ../.github/scripts/enable_desugar.py
+          set -o pipefail
+          {
+            if [ ! -d android ]; then
+              flutter create . --org in.wecare --project-name wecare_newapp --platforms android
+            fi
+            # Friendly launcher label
+            sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
+              android/app/src/main/AndroidManifest.xml
+            # flutter_local_notifications requires core library desugaring
+            python3 ../.github/scripts/enable_desugar.py
+          } 2>&1 | tee /tmp/gen.log || {
+            echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
+            exit1
+          }
 
       - name: Build release APK
         run: |

@@ -78,9 +78,12 @@ jobs:
             sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
               android/app/src/main/AndroidManifest.xml
             # flutter_local_notifications requires core library desugaring
-            python3 ../.github/scripts/enable_desugar.py
+            python3 ../.github/scripts/enable_desugar.py || exit $?
             # plugin AAR metadata: some plugin deps require compileSdk36+
-            python3 ../.github/scripts/force_compile_sdk.py
+            SDK_OUT=$(python3 ../.github/scripts/force_compile_sdk.py 2>&1); SDK_RC=$?
+            echo "$SDK_OUT"
+            echo "::notice title=compileSdk patch::$(echo "$SDK_OUT" | tr '\n' '|' | cut -c1-900)"
+            [ "$SDK_RC" -eq 0 ] || { echo "::error title=force_compile_sdk failed::exit $SDK_RC"; exit "$SDK_RC"; }
           } 2>&1 | tee /tmp/gen.log || {
             echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
             exit1

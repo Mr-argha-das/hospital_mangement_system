@@ -79,6 +79,8 @@ jobs:
               android/app/src/main/AndroidManifest.xml
             # flutter_local_notifications requires core library desugaring
             python3 ../.github/scripts/enable_desugar.py
+            # plugin AAR metadata: some plugin deps require compileSdk36+
+            python3 ../.github/scripts/force_compile_sdk.py
           } 2>&1 | tee /tmp/gen.log || {
             echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
             exit1

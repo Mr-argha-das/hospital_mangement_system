@@ -1,79 +1,72 @@
-"""Raise compileSdk of every Android module (app + plugins) to >=36.
+"""Raise numeric compileSdk values in pub-cache plugin build files to >=36.
 
-Some plugins ship build.gradle pinned to android-34 while their
-dependencies (e.g. flutter_plugin_android_lifecycle) require36+ -> AAR
-metadata check fails. Only raises values below36; never downgrades a
-newer template default. Handles Groovy and Kotlin DSL root build files.
+AAR metadata check: some plugins pin android-34 while their dependencies
+(e.g. flutter_plugin_android_lifecycle) require compileSdk36+. This
+edits the cached plugin build.gradle(.kts) files BEFORE gradle runs —
+no Gradle-time hooks (root build file may not even exist in new
+templates). Only raises numeric literals below36; dynamic values
+(flutter.compileSdkVersion, safeExt...) are left alone.
 """
+import glob
 import os
 import re
 import sys
 
-TARGET =36
-ROOT_CANDIDATES = ("android/build.gradle", "android/build.gradle.kts")
+TARGET = 36
 
-KTS_BLOCK = """
-// Force compileSdk >=36 for all modules (AAR metadata: plugin deps require36+)
-subprojects {
-    afterEvaluate {
-        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
-        try {
-            val getter = androidExt.javaClass.methods.firstOrNull { it.name == "getCompileSdk" }
-            val current = getter?.invoke(androidExt) as? Int ?:0
-            if (current < %d) {
-                val setter = androidExt.javaClass.methods.firstOrNull {
-                    it.name == "setCompileSdk" && it.parameterCount ==1
-                }
-                setter?.invoke(androidExt, %d)
-                println("compileSdk: $name ->%d (was %d)")
-            }
-        } catch (e: Exception) {
-            logger.warn("compileSdk override failed for $name: $e")
-        }
-    }
-}
-"""
 
-GROOVY_BLOCK = """
-// Force compileSdk >=36 for all modules (AAR metadata: plugin deps require36+)
-subprojects {
-    afterEvaluate { p ->
-        def androidExt = p.extensions.findByName("android")
-        if (androidExt != null) {
-            try {
-                def current = androidExt.metaClass.respondsTo(androidExt, "getCompileSdk") ?
-                    androidExt.getCompileSdk() : null
-                if ((current ?:0) as int < %d) {
-                    androidExt.setCompileSdk(%d)
-                    println("compileSdk: ${p.name} ->%d (was ${current})")
-                }
-            } catch (Exception e) {
-                logger.warn("compileSdk override failed for ${p.name}: ${e.message}")
-            }
-        }
-    }
-}
-"""
+def pub_cache() -> str:
+    return os.environ.get("PUB_CACHE") or os.path.expanduser("~/.pub-cache")
+
+
+def bump(src: str) -> tuple[str, int]:
+    changed = [0]
+
+    def repl(match: re.Match) -> str:
+        prefix, val = match.group(1), int(match.group(2))
+        if val < TARGET:
+            changed[0] += 1
+            return f"{prefix}{TARGET}"
+        return match.group(0)
+
+    # compileSdk =34 / compileSdkVersion34 / compileSdkVersion =34
+    out = re.sub(r"(compileSdk\s*=\s*)(\d+)", repl, src)
+    out = re.sub(r"(compileSdkVersion\s*=\s*)(\d+)", repl, out)
+    out = re.sub(r"(compileSdkVersion[ \t]+)(\d+)", repl, out)
+    return out, changed[0]
 
 
 def main() -> int:
-    path = next((c for c in ROOT_CANDIDATES if os.path.exists(c)), None)
-    if path is None:
-        print("ERROR: root build file not found", file=sys.stderr)
-        return 1
+    cache = pub_cache()
+    patterns = [
+        os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle"),
+        os.path.join(cache, "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
+        os.path.join(cache, "git", "*", "android", "build.gradle"),
+        os.path.join(cache, "git", "*", "android", "build.gradle.kts"),
+    ]
+    files = []
+    for pat in patterns:
+        files.extend(glob.glob(pat))
 
-    src = open(path).read()
-    if "Force compileSdk >=" in src:
-        print(f"already patched: {path}")
+    if not files:
+        print(f"WARNING: no plugin build files under {cache} — nothing to patch")
         return 0
 
-    if path.endswith(".kts"):
-        block = KTS_BLOCK % (TARGET, TARGET, TARGET, TARGET)
-    else:
-        block = GROOVY_BLOCK % (TARGET, TARGET, TARGET)
+    patched = 0
+    hits = 0
+    for path in sorted(set(files)):
+        try:
+            src = open(path).read()
+        except OSError:
+            continue
+        out, n = bump(src)
+        if n:
+            open(path, "w").write(out)
+            patched += 1
+            hits += n
+            print(f"  patched {path} ({n} value(s))")
 
-    open(path, "a").write(block)
-    print(f"appended compileSdk override to {path}")
+    print(f"compileSdk>= {TARGET}: {hits} value(s) in {patched} file(s)")
     return 0
 
 

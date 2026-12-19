@@ -45,7 +45,7 @@ class FaceEnrollService {
   /// Exactly6 files → data URIs → enroll (server min/max=6).
   Future<Map<String, dynamic>> enroll(List<File> images) async {
     if (images.length != 6) {
-      throw const ApiError('Exactly6 photos required');
+      throw ApiError('Exactly6 photos required');
     }
     final uris = <String>[];
     for (final f in images) {

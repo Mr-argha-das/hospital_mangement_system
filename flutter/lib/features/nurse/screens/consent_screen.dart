@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
+import 'package:wecare_newapp/features/nurse/models/nurse_models.dart';
 import 'package:wecare_newapp/features/nurse/services/nurse_service.dart';
 import 'package:wecare_newapp/features/nurse/widgets/signature_pad.dart';
 import 'package:wecare_newapp/utils/pdf_opener.dart';

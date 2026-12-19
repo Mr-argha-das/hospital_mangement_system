@@ -203,8 +203,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       maxWidth: 800,
     );
     if (picked == null) return;
-    setState(() => _profilePhotoUri =
-        await fileToDataUri(File(picked.path)));
+    final uri = await fileToDataUri(File(picked.path));
+    setState(() => _profilePhotoUri = uri);
     _saveDraft();
   }
 

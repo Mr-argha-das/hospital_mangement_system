@@ -103,9 +103,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   controller: _otp,
                   keyboardType: TextInputType.number,
                   maxLength: 6,
-                  letterSpacing: 8,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22),
+                  style: const TextStyle(fontSize: 22, letterSpacing: 8),
                   decoration: const InputDecoration(
                     labelText: '6-digit OTP',
                     counterText: '',

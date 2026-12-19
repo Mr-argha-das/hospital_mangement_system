@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wecare_newapp/config/feature_flags.dart';
-import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/features/auth/models/auth_models.dart';
 import 'package:wecare_newapp/features/auth/providers/auth_provider.dart';
 
@@ -12,7 +11,6 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    ApiClient.resetForTest();
   });
 
   group('AuthState', () {

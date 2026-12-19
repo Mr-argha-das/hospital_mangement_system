@@ -60,7 +60,7 @@ jobs:
         run: |
           set -o pipefail
           if ! flutter test 2>&1 | tee /tmp/test.log; then
-            echo "::error title=flutter test failed::$(grep -E 'FAILED|Expected:|Actual:|Exception|error' /tmp/test.log | head -25 | tr '\n' ' | ')"
+            echo "::error title=flutter test failed::$(grep -E '\[E\]|Expected:|Actual:|Error|error -' /tmp/test.log | head -30 | tr '\n' ' | ')"
             exit1
           fi
 

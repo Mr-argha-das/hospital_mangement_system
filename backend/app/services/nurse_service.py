@@ -322,7 +322,7 @@ def update_location(user: User, latitude: float, longitude: float, accuracy: flo
     duty = current_duty(user)
     if duty is None or duty.check_in is None or duty.check_out is not None:
         raise HTTPException(
-            status_code=403, detail="Location sirf duty check-in ke baad chalti hai"
+            status_code=403, detail="Location only runs after duty check-in"
         )
 
     from app.services.attendance_service import MAX_GPS_ACCURACY_METERS

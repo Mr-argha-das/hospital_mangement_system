@@ -141,7 +141,7 @@ def _parse_dt(value: str | None, field: str) -> datetime | None:
             return datetime.strptime(value, fmt)
         except ValueError:
             continue
-    raise HTTPException(status_code=400, detail=f"{field} invalid datetime hai")
+    raise HTTPException(status_code=400, detail=f"{field} is an invalid datetime")
 
 
 def correct(admin: User, request: Request, form: dict) -> dict:

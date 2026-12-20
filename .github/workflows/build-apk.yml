@@ -1,0 +1,108 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - arena/06176d25-hospital-mangement-system
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: flutter # pubspec.yaml lives here, not repo root
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.x" # latest stable Flutter3 — Dart >=3.8 per pubspec `^3.8.0`
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          if ! flutter pub get 2>&1 | tee /tmp/pubget.log; then
+            {
+              echo "### flutter pub get FAILED"
+              echo '```'
+              tail -n 60 /tmp/pubget.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=flutter pub get failed::$(tail -n 25 /tmp/pubget.log | tr '\n' ' | ')"
+            exit1
+          fi
+
+      - name: Analyze (report only — build/tests are the gate)
+        continue-on-error: true
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee /tmp/analyze.log || {
+            echo "::error title=flutter analyze errors::$(grep -E 'error [•-]' /tmp/analyze.log | head -30 | tr '\n' ' | ')"
+            true
+          }
+
+      - name: Run tests
+        run: |
+          set -o pipefail
+          if ! flutter test 2>&1 | tee /tmp/test.log; then
+            echo "::error title=flutter test failed::$(grep -E '\[E\]|Expected:|Actual:|Error|error -' /tmp/test.log | head -30 | tr '\n' ' | ')"
+            exit1
+          fi
+
+      # Platform scaffolding is not committed (repo stays lean) — generate
+      # the Android project here. App runs without google-services.json:
+      # Firebase init is try/catch-guarded in lib/main.dart (pushes off).
+      - name: Generate Android project (if missing)
+        run: |
+          set -o pipefail
+          {
+            if [ ! -d android ]; then
+              flutter create . --org in.wecare --project-name wecare_newapp --platforms android
+            fi
+            # Friendly launcher label
+            sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
+              android/app/src/main/AndroidManifest.xml
+            # flutter_local_notifications requires core library desugaring
+            python3 ../.github/scripts/enable_desugar.py || exit $?
+            # plugin AAR metadata: some plugin deps require compileSdk36+
+            SDK_OUT=$(python3 ../.github/scripts/force_compile_sdk.py 2>&1); SDK_RC=$?
+            echo "$SDK_OUT"
+            echo "::notice title=compileSdk patch::$(echo "$SDK_OUT" | tr '\n' '|' | cut -c1-4000)"
+            [ "$SDK_RC" -eq 0 ] || { echo "::error title=force_compile_sdk failed::exit $SDK_RC"; exit "$SDK_RC"; }
+            # lintVital crashes inside AGP CommentDetector (JDK/lint bug) — not our code
+            python3 ../.github/scripts/disable_lint_vital.py || { echo "::error title=disable_lint_vital failed"; exit 1; }
+          } 2>&1 | tee /tmp/gen.log || {
+            echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
+            exit1
+          }
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in 2>&1 | tee /tmp/build.log; then
+            echo "::error title=build failed::$({ grep -E 'What went wrong' -A12 /tmp/build.log || true; grep -Ei 'error|exception|caused by|failed' /tmp/build.log | head -20 || true; } | head -45 | tr '\n' ' | ')"
+            exit1
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeCare-APK
+          path: flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

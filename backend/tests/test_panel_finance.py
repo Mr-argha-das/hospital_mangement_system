@@ -19,7 +19,7 @@ MONTH = NOW.strftime("%Y-%m")
 
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
-    assert m, "csrf input nahi mila"
+    assert m, "csrf input not found"
     return m.group(1)
 
 

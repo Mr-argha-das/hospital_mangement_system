@@ -20,7 +20,7 @@ def _require_keys() -> None:
     if not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
         raise HTTPException(
             status_code=503,
-            detail="Razorpay configured nahi hai (RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET)",
+            detail="Razorpay is not configured (RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET)",
         )
 
 
@@ -30,7 +30,7 @@ def create_order(amount_paise: int, receipt: str, notes: dict | None = None) -> 
     try:
         import razorpay
     except ImportError:  # pragma: no cover
-        raise HTTPException(status_code=503, detail="razorpay package install nahi hai")
+        raise HTTPException(status_code=503, detail="razorpay package is not installed")
     client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
     try:
         order = client.order.create(
@@ -44,7 +44,7 @@ def create_order(amount_paise: int, receipt: str, notes: dict | None = None) -> 
     except Exception as exc:
         # payload/keys kabhi log nahi
         logger.warning("razorpay order create failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=502, detail="Payment order banane mein fail")
+        raise HTTPException(status_code=502, detail="Failed to create payment order")
     return order
 
 

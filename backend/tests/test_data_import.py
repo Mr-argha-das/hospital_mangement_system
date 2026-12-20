@@ -482,7 +482,7 @@ def test_closed_patients_excluded_from_picker_and_kpi(tmp_path):
     admin = User.objects(role=Role.ADMIN).first()
     cards = kpi_cards(admin, parse_range("today"), False)
     val = next(c["value"] for c in cards if c["key"] == "patients")
-    assert val == "0", "closed patient under-care KPI mein nahi"
+    assert val == "0", "closed patient not in under-care KPI"
 
     # 3) patients list filter CLOSED dikhata hai (tri-state tabs)
     #    (route test neeche UI flow mein)
@@ -520,7 +520,7 @@ def test_python_repr_json_and_tz_dates(tmp_path):
 # ================================================================ wizard flow
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
-    assert m, "csrf input nahi mila"
+    assert m, "csrf input not found"
     return m.group(1)
 
 
@@ -614,7 +614,7 @@ def test_wizard_flow_upload_preview_report(client):
 
     # detail page: service window + derived note
     m = re.search(r'/admin/patients/([0-9a-f]{24})', page.text)
-    assert m, "patient detail link nahi mili"
+    assert m, "patient detail link not found"
     detail = client.get(f"/admin/patients/{m.group(1)}")
     assert detail.status_code == 200
     assert "Service window" in detail.text

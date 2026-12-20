@@ -303,7 +303,7 @@ def assign_duty(
     if (patient.status or "OPEN") == "CLOSED":
         raise HTTPException(
             status_code=400,
-            detail="Patient is closed — duty assign nahi ho sakti",
+            detail="Patient is closed — duty cannot be assigned",
         )
 
     shift = str(form.get("shift") or "")

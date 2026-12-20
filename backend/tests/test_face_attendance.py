@@ -102,7 +102,7 @@ def test_enroll_rejects_different_person(client, make_nurse, face_image):
     images = [face_image((200, 30, 30))] * 5 + [face_image((30, 30, 200))]
     r = client.post("/nurse/face/enroll", headers=headers, json={"images": images})
     assert r.status_code == 422
-    assert "alag insaan" in r.json()["detail"]
+    assert "different people" in r.json()["detail"]
 
 
 def test_enroll_invalid_image_422(client, make_nurse):
@@ -143,7 +143,7 @@ def test_punch_before_enroll_clear_error(client, make_nurse, face_image, make_pa
 
     r = client.post("/nurse/face/punch", headers=headers, json=_punch_body(face_image()))
     assert r.status_code == 403
-    assert "enrolled nahi" in r.json()["detail"]
+    assert "not enrolled" in r.json()["detail"]
     # failure logged
     assert FacePunchLog.objects(nurse=nurse_user, success=False).count() == 1
 
@@ -238,7 +238,7 @@ def test_non_matching_face_rejected_and_logged(client, make_nurse, face_image, m
         json=_punch_body(face_image((30, 30, 200))),  # insaan B
     )
     assert r.status_code == 403
-    assert "match nahi hua" in r.json()["detail"]
+    assert "match failed" in r.json()["detail"]
     log = FacePunchLog.objects(nurse=nurse_user, success=False).first()
     assert log.reason == "face_mismatch"
     assert log.score is not None and log.score < settings.FACE_MATCH_THRESHOLD

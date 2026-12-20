@@ -72,7 +72,7 @@ def sos_trigger(user: User, payload) -> dict:
     if recent >= SOS_RATE_LIMIT:
         raise HTTPException(
             status_code=429,
-            detail="Bahut zyada SOS — 10 minute baad try karein",
+            detail="Too many SOS — try again after 10 minutes",
         )
 
     lat, lng = payload.latitude, payload.longitude
@@ -83,7 +83,7 @@ def sos_trigger(user: User, payload) -> dict:
             lat, lng = loc.lat, loc.lng
     if lat is None or lng is None:
         raise HTTPException(
-            status_code=422, detail="Location share karein (GPS on karke SOS karein)"
+            status_code=422, detail="Share location (enable GPS and send SOS)"
         )
 
     patient = None
@@ -165,7 +165,7 @@ def sos_resolve(alert_id: str, resolver: User) -> dict:
     if alert.status != "ACKNOWLEDGED":
         raise HTTPException(
             status_code=409,
-            detail=f"Cannot resolve from status {alert.status} (pehle acknowledge karein)",
+            detail=f"Cannot resolve from status {alert.status} (acknowledge it first)",
         )
     alert.status = "RESOLVED"
     alert.resolved_by = resolver
@@ -240,7 +240,7 @@ def broadcast(payload) -> dict:
     else:
         users = list(User.objects(is_active=True))
     if not users:
-        raise HTTPException(status_code=400, detail="Koi target user nahi mila")
+        raise HTTPException(status_code=400, detail="No target user found")
 
     result = fanout(users, payload.title, payload.body, data=payload.data)
     return {"detail": "Broadcast sent", "targets": len(users), **result}

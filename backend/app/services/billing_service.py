@@ -79,7 +79,7 @@ def items_from_duty(patient: PatientProfile, period_from: date, period_to: date)
     if not items:
         raise HTTPException(
             status_code=400,
-            detail="Period mein duty attendance ya price_perday nahi mili",
+            detail="No duty attendance or price_perday found for this period",
         )
     return items
 
@@ -103,7 +103,7 @@ def generate_bill(payload: BillGenerate, admin: User) -> PatientBill:
         items = build_items(payload.items)
     else:
         raise HTTPException(
-            status_code=422, detail="items ya from_duty — kam se kam ek chahiye"
+            status_code=422, detail="items or from_duty — at least one is required"
         )
 
     subtotal, total = compute_totals(items, payload.discount, payload.tax)
@@ -125,7 +125,7 @@ def generate_bill(payload: BillGenerate, admin: User) -> PatientBill:
 
 def update_bill(bill: PatientBill, payload: BillUpdate) -> PatientBill:
     if bill.status != "DRAFT":
-        raise HTTPException(status_code=409, detail="Sirf DRAFT bill edit ho sakta hai")
+        raise HTTPException(status_code=409, detail="Only DRAFT bills can be edited")
     fields = payload.model_dump(exclude_unset=True)
     if "items" in fields and fields["items"] is not None:
         bill.items = build_items([BillItemIn(**i) for i in fields.pop("items")])

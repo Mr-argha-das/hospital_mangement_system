@@ -1,0 +1,14 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # openapi-derived dynamic maps are expected
+    avoid_dynamic_calls: ignore
+  exclude:
+    - build/**
+
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_final_locals: true
+    unawaited_futures: false

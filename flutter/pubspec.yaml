@@ -1,0 +1,31 @@
+name: wecare_newapp
+description: WeCare HMS mobile app (nurses, patients, doctors, staff, relatives).
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1       # state
+  http: ^1.2.2                   # plain HTTP (ApiClient)
+  shared_preferences: ^2.3.3     # token storage
+  firebase_core: ^3.8.1          # FCM init
+  firebase_messaging: ^15.1.6    # push tokens
+  flutter_local_notifications: ^18.0.1
+  geolocator: ^13.0.2            # GPS guard + background ping
+  image_picker: ^1.1.2           # camera (face + aadhaar photos)
+  local_auth: ^2.3.0             # biometric lock
+  file_picker: ^8.1.4            # doc pickers (local selection)
+  path_provider: ^2.1.4          # temp PDF save (open_filex)
+  open_filex: ^4.4.1             # FileProvider ships in-package
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

@@ -12,7 +12,7 @@ ADMIN_PASS = "Admin@12345"
 
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
-    assert m, "csrf hidden input nahi mila"
+    assert m, "csrf hidden input not found"
     return m.group(1)
 
 
@@ -46,7 +46,7 @@ def test_login_success_sets_httponly_cookie(client):
     assert r.headers["location"] == "/admin"
     cookies = r.headers.get_list("set-cookie")
     token = [c for c in cookies if c.startswith("wecare_admin=")]
-    assert token, "token cookie set nahi hui"
+    assert token, "token cookie not set"
     assert "httponly" in token[0].lower()
     assert "samesite=lax" in token[0].lower()
     csrf = [c for c in cookies if c.startswith("wecare_csrf=")]

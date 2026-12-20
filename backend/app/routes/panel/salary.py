@@ -68,7 +68,7 @@ async def salary_adjust(
         try:
             return int(round(float(value) * 100))
         except ValueError:
-            raise HTTPException(status_code=400, detail="Amount invalid hai")
+            raise HTTPException(status_code=400, detail="Invalid amount")
 
     row = _salary_or_404(salary_id)
     row = salary_service.adjust(row, _rupees("deductions"), _rupees("bonus"))

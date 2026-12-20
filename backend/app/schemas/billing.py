@@ -35,7 +35,7 @@ class BillGenerate(BaseModel):
 
 
 class BillUpdate(BaseModel):
-    """Sirf DRAFT bill edit ho sakta hai (route par 409 guard)."""
+    """Only DRAFT bills can be edited (route par 409 guard)."""
 
     items: Optional[list[BillItemIn]] = None
     discount: Optional[int] = Field(default=None, ge=0)

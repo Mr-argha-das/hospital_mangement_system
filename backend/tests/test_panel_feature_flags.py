@@ -17,7 +17,7 @@ ADMIN_PASS = "Admin@12345"
 
 def _csrf_from(html: str) -> str:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
-    assert m, "csrf hidden input nahi mila"
+    assert m, "csrf hidden input not found"
     return m.group(1)
 
 

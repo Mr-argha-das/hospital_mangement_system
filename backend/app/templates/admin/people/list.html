@@ -1,94 +1,190 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import pagination, filter_bar, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, tabs with context %}
+{% from "components/data.html" import filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}{{ title }} — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title }}{% endblock %}
-{% block content %}
-<h1>{{ title }} <span class="muted">({{ total }})</span></h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>{{ title }}</span>{% endblock %}
 
-{# create card — common fields per kind #}
-<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;">
-  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">+ Create {{ title|lower|replace('s','') }}</summary>
-  <form method="post" action="/admin/{{ path.split('/')[-1] }}/create" style="margin-top:.8rem; max-width:520px;">
+{% block content %}
+{% set meta = {
+  'patient': {
+     'single': 'patient',
+     'desc': 'Patient cases with their care window, assigned nurses and doctor visits.',
+     'empty': 'Patients will appear here once you create one or they sign up.'
+  },
+  'doctor': {
+     'single': 'doctor',
+     'desc': 'Consulting doctors — specialisation, availability and their patient visits.',
+     'empty': 'Doctors will appear here after you add the first one.'
+  },
+  'staff': {
+     'single': 'staff member',
+     'desc': 'Hospital staff directory — designation, department and account status.',
+     'empty': 'Staff members will appear here after you add the first one.'
+  }
+} %}
+{% set info = meta.get(create_kind, {'single': 'record', 'desc': '', 'empty': 'No records yet.'}) %}
+{% set filter_active = q and q|length %}
+
+<div class="page-header">
+  <div>
+    <h2>{{ title }}<span class="page-count">{{ total }}</span></h2>
+    <p class="page-desc">{{ info.desc }}</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-primary" type="button" data-panel-toggle="create-record">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add {{ info.single }}
+    </button>
+  </div>
+</div>
+
+{# ---------------- Create panel ---------------- #}
+<details class="panel" id="create-record">
+  <summary>
+    <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+    Add {{ info.single }}
+    <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+  </summary>
+  <form method="post" action="/admin/{{ path.split('/')[-1] }}/create">
     {{ csrf_input() }}
-    <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-      {{ form_field("phone", "Phone *", type="tel", required=true, placeholder="10-digit") }}
-      {{ form_field("name", "Name *", required=true) }}
-      {% if create_kind == "patient" %}
-        {{ form_field("age", "Age", type="number") }}
-        <label class="field"><span>Gender</span>
-          <select name="gender"><option value="">—</option><option>MALE</option><option>FEMALE</option><option>OTHER</option></select>
-        </label>
-      {% elif create_kind == "doctor" %}
-        {{ form_field("specialization", "Specialization", placeholder="General Medicine") }}
-        {{ form_field("qualification", "Qualification") }}
-        {{ form_field("experience", "Experience", placeholder="8 years") }}
-      {% elif create_kind == "staff" %}
-        {{ form_field("designation", "Designation") }}
-        {{ form_field("department", "Department") }}
-      {% endif %}
-    </div>
-    {% if create_kind == "patient" %}
-      <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-        {{ form_field("address", "Address") }}
-        {{ form_field("diagnosis", "Diagnosis") }}
+    <div class="panel-body">
+      <div class="form-grid">
+        {{ form_field("phone", "Phone number", type="tel", required=true,
+                      placeholder="10-digit phone", inputmode="numeric",
+                      hint="Used to sign in with an OTP.") }}
+        {{ form_field("name", "Full name", required=true, placeholder="Full name") }}
+        {% if create_kind == "patient" %}
+          {{ form_field("age", "Age", type="number", placeholder="e.g. 64", min="0", max="120") }}
+          <div class="field">
+            <label for="create-gender">Gender</label>
+            <select id="create-gender" name="gender">
+              <option value="">Not specified</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+          {{ form_field("address", "Address", placeholder="House, area, city") }}
+          {{ form_field("diagnosis", "Diagnosis / condition", placeholder="e.g. Post-operative care") }}
+        {% elif create_kind == "doctor" %}
+          {{ form_field("specialization", "Specialisation", placeholder="General Medicine") }}
+          {{ form_field("qualification", "Qualification", placeholder="MBBS, MD") }}
+          {{ form_field("experience", "Experience", placeholder="8 years") }}
+        {% elif create_kind == "staff" %}
+          {{ form_field("designation", "Designation", placeholder="Receptionist") }}
+          {{ form_field("department", "Department", placeholder="Front desk") }}
+        {% endif %}
       </div>
-    {% endif %}
-    <button class="btn btn-primary" type="submit">Create</button>
+    </div>
+    <div class="panel-foot">
+      <span class="hint">The account is created immediately — credentials are shared over SMS/OTP.</span>
+      <button class="btn btn-ghost" type="button" data-panel-close="create-record">Cancel</button>
+      <button class="btn btn-primary" type="submit">Create {{ info.single }}</button>
+    </div>
   </form>
 </details>
 
-{{ filter_bar(path, [{"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone or name"}]) }}
-
-{# Tri-state patient lists: All / Open / Closed / Blocked (counts live) #}
+{# ---------------- Patient status tabs ---------------- #}
 {% if create_kind == "patient" %}
 {%- set tab_q = ("&q=" ~ (q|urlencode)) if q else "" -%}
-<nav class="tabs" aria-label="Patient status">
-  <a class="tab{% if not status_filter %} active{% endif %}" href="{{ path }}{% if q %}?q={{ q|urlencode }}{% endif %}">All ({{ status_counts.all }})</a>
-  <a class="tab{% if status_filter == 'OPEN' %} active{% endif %}" href="{{ path }}?status=OPEN{{ tab_q }}">Open ({{ status_counts.OPEN }})</a>
-  <a class="tab{% if status_filter == 'CLOSED' %} active{% endif %}" href="{{ path }}?status=CLOSED{{ tab_q }}">Closed ({{ status_counts.CLOSED }})</a>
-  <a class="tab{% if status_filter == 'BLOCKED' %} active{% endif %}" href="{{ path }}?status=BLOCKED{{ tab_q }}">Blocked ({{ status_counts.BLOCKED }})</a>
-</nav>
+{{ tabs([
+  {'label': 'All', 'href': path ~ (('?q=' ~ (q|urlencode)) if q else ''), 'active': not status_filter, 'count': status_counts.all},
+  {'label': 'Open', 'href': path ~ '?status=OPEN' ~ tab_q, 'active': status_filter == 'OPEN', 'count': status_counts.OPEN},
+  {'label': 'Closed', 'href': path ~ '?status=CLOSED' ~ tab_q, 'active': status_filter == 'CLOSED', 'count': status_counts.CLOSED},
+  {'label': 'Blocked', 'href': path ~ '?status=BLOCKED' ~ tab_q, 'active': status_filter == 'BLOCKED', 'count': status_counts.BLOCKED}
+], label='Patient status') }}
 {%- set ret = path -%}
 {%- if status_filter -%}{%- set ret = ret ~ "?status=" ~ status_filter -%}{%- if q -%}{%- set ret = ret ~ "&q=" ~ (q|urlencode) -%}{%- endif -%}{%- elif q -%}{%- set ret = ret ~ "?q=" ~ (q|urlencode) -%}{%- endif -%}
 {% endif %}
 
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        {% for _key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
-        {% if create_kind == "patient" %}<th scope="col">Set status</th>{% endif %}
-        <th scope="col"></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-      {% for r in rows %}
-      <tr>
-        {% for key, _label in columns %}<td>{{ r[key] }}</td>{% endfor %}
-        {% if create_kind == "patient" %}
-        <td>
-          <form method="post" action="/admin/patients/{{ r.id }}/status" class="inline row-status-form">
-            {{ csrf_input() }}
-            <input type="hidden" name="return_to" value="{{ ret }}">
-            <label class="sr-only" for="st-{{ r.id }}">Status for {{ r.name or r.phone }}</label>
-            <select id="st-{{ r.id }}" name="status">
-              <option value="OPEN"{% if r.status_key == "OPEN" %} selected{% endif %}>Open</option>
-              <option value="CLOSED"{% if r.status_key == "CLOSED" %} selected{% endif %}>Closed</option>
-              <option value="BLOCKED"{% if r.status_key == "BLOCKED" %} selected{% endif %}>Blocked</option>
-            </select>
-            <button class="btn btn-sm btn-secondary" type="submit">Set</button>
-          </form>
-        </td>
-        {% endif %}
-        <td><a class="btn btn-sm btn-ghost" href="{{ path }}/{{ r.id }}">View</a></td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="{{ columns|length + (2 if create_kind == 'patient' else 1) }}">No records found.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+{# ---------------- Filters ---------------- #}
+<div class="card filter-card">
+  {{ filter_bar(path, [
+      {"name": "q", "label": "Search", "type": "search", "value": q or "",
+       "placeholder": "Search by phone or name"}
+  ], hidden={"status": status_filter or ''}) }}
+  {% if filter_active %}
+  <div class="filter-summary">
+    <span>Filters</span>
+    <a class="chip" href="{{ path }}{% if status_filter %}?status={{ status_filter }}{% endif %}">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>
+    <a class="clear-all" href="{{ path }}{% if status_filter %}?status={{ status_filter }}{% endif %}">Clear search</a>
+  </div>
+  {% endif %}
 </div>
-{{ pagination(page, page_size, total, path) }}
+
+{# ---------------- Table ---------------- #}
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">{{ title }}</div>
+      <div class="card-sub">{{ total }} record{{ '' if total == 1 else 's' }}{% if status_filter %} · {{ status_filter|title }} only{% endif %}</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% for key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+          {% if create_kind == 'patient' %}<th scope="col" class="row-actions">Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          {% for key, label in columns %}
+          <td data-label="{{ label }}"{% if key in ('created', 'service_start', 'service_end') %} class="nowrap"{% endif %}>
+            {% if key == 'name' %}
+              <div class="cell-main">
+                <span class="avatar sm" aria-hidden="true">{{ (r[key] or r.phone or '?')[:2]|upper }}</span>
+                <a href="{{ path }}/{{ r.id }}" class="semibold">{{ r[key] or 'Unnamed' }}</a>
+              </div>
+            {% elif key == 'status' %}
+              {% if r[key] in ('Open', 'Active', 'OPEN', 'ACTIVE') %}{{ badge(r[key], 'success') }}
+              {% elif r[key] in ('Blocked', 'Inactive', 'BLOCKED') %}{{ badge(r[key], 'danger') }}
+              {% elif r[key] in ('Closed', 'CLOSED') %}{{ badge(r[key], 'neutral') }}
+              {% else %}{{ badge(r[key], 'neutral') }}{% endif %}
+            {% elif r[key] is none or r[key] == '' %}
+              <span class="dash">—</span>
+            {% else %}
+              {{ r[key] }}
+            {% endif %}
+          </td>
+          {% endfor %}
+          {% if create_kind == 'patient' %}
+          <td data-label="Actions" class="row-actions">
+            <div class="cell-actions">
+              <form method="post" action="/admin/patients/{{ r.id }}/status" class="row-status-form">
+                {{ csrf_input() }}
+                <input type="hidden" name="return_to" value="{{ ret }}">
+                <label class="sr-only" for="st-{{ r.id }}">Status for {{ r.name or r.phone }}</label>
+                <select id="st-{{ r.id }}" name="status" class="input-inline">
+                  <option value="OPEN"{% if r.status_key == "OPEN" %} selected{% endif %}>Open</option>
+                  <option value="CLOSED"{% if r.status_key == "CLOSED" %} selected{% endif %}>Closed</option>
+                  <option value="BLOCKED"{% if r.status_key == "BLOCKED" %} selected{% endif %}>Blocked</option>
+                </select>
+                <button class="btn btn-sm btn-secondary" type="submit">Set</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="{{ columns|length + (1 if create_kind == 'patient' else 0) }}">
+            <div class="empty">
+              <div class="empty-icon">
+                <svg class="icon" aria-hidden="true"><use href="#i-{{ 'bed' if create_kind == 'patient' else ('stethoscope' if create_kind == 'doctor' else 'briefcase') }}"></use></svg>
+              </div>
+              <h3>No {{ title|lower }} yet</h3>
+              <p>{{ info.empty }}</p>
+              <button class="btn btn-primary" type="button" data-panel-toggle="create-record">Add {{ info.single }}</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, page_size, total, path, show_info=true) }}
+</div>
 {% endblock %}

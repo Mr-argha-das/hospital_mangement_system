@@ -1,10 +1,24 @@
 {% extends "admin/base.html" %}
 {% block title %}404 — Not Found{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Not found</span>{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="error-code">404</div>
-  <h1>Page Not Found</h1>
-  <p class="muted">{{ detail or 'This page does not exist.' }}</p>
-  <a class="btn btn-primary" href="/admin">Back to Dashboard</a>
+  <div>
+    <div class="error-icon" aria-hidden="true">
+      <svg class="icon"><use href="#i-search"></use></svg>
+    </div>
+    <div class="error-code">404</div>
+    <h1>Page Not Found</h1>
+    {% set generic = detail and detail|lower in ('not found', 'not found.', '404') %}
+    <p class="muted">{{ 'This page does not exist — it may have been moved or deleted.' if (not detail or generic) else detail }}</p>
+    <div class="error-actions">
+      <a class="btn btn-primary" href="/admin">
+        <svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"></use></svg>Back to dashboard
+      </a>
+      <a class="btn btn-ghost" href="/admin/nurses">
+        <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>Browse nurses
+      </a>
+    </div>
+  </div>
 </div>
 {% endblock %}

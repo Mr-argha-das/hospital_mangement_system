@@ -1,30 +1,81 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import form_field, csrf_input with context %}
+{% from "components/ui.html" import badge with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}{{ member.name or member.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}
-<a href="/admin">Home</a> <span>/</span> <a href="/admin/staff">Staff</a> <span>/</span> {{ member.name or member.phone }}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/staff">Staff</a> <span>/</span> <span>{{ member.name or member.phone }}</span>
 {% endblock %}
-{% block content %}
-<h1>{{ member.name or member.phone }}
-  {% if not member.is_active %}<span class="badge badge-bad">DEACTIVATED</span>{% endif %}
-</h1>
 
-<div class="card" style="padding:1rem; max-width:560px;">
-  <h2 style="margin-top:0">Edit</h2>
-  <form method="post" action="/admin/staff/{{ member.id }}/update">
-    {{ csrf_input() }}
-    {{ form_field("name", "Name *", value=member.name, required=true) }}
-    {{ form_field("designation", "Designation", value=profile.designation if profile else "") }}
-    {{ form_field("department", "Department", value=profile.department if profile else "") }}
-    <button class="btn btn-primary" type="submit">Save</button>
-  </form>
-  <form method="post" action="/admin/staff/{{ member.id }}/toggle" class="inline"
-        style="margin-top:.8rem"
-        data-confirm="{{ 'Deactivate this staff member?' if member.is_active else 'Activate?' }}">
-    {{ csrf_input() }}
-    <button class="btn {{ 'btn-danger' if member.is_active else '' }}" type="submit">
-      {{ "Deactivate" if member.is_active else "Activate" }}
-    </button>
-  </form>
+{% block content %}
+<a class="back-link" href="/admin/staff">
+  <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>All staff
+</a>
+
+<div class="page-header">
+  <div class="detail-head">
+    <span class="avatar lg" aria-hidden="true">{{ (member.name or member.phone)[:2]|upper }}</span>
+    <div class="detail-head-main">
+      <div class="detail-name">{{ member.name or "Unnamed staff member" }}</div>
+      <div class="detail-meta">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>{{ member.phone }}</span>
+        {% if profile and profile.designation %}<span><svg class="icon" aria-hidden="true"><use href="#i-briefcase"></use></svg>{{ profile.designation }}</span>{% endif %}
+        {% if profile and profile.department %}<span>{{ profile.department }}</span>{% endif %}
+      </div>
+      <div class="badge-row">
+        {% if member.is_active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Deactivated', 'danger') }}{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-side">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Staff details</div>
+        <div class="card-sub">Designation and department used across the hospital.</div>
+      </div>
+    </div>
+    <form method="post" action="/admin/staff/{{ member.id }}/update">
+      {{ csrf_input() }}
+      <div class="form-grid">
+        {{ form_field("name", "Full name", value=member.name, required=true, placeholder="Staff name") }}
+        {{ form_field("designation", "Designation", value=profile.designation if profile else "", placeholder="Receptionist") }}
+        {{ form_field("department", "Department", value=profile.department if profile else "", placeholder="Front desk") }}
+      </div>
+      <div class="form-actions">
+        <span class="hint">Changes are audit-logged against your admin account.</span>
+        <a class="btn btn-ghost" href="/admin/staff/{{ member.id }}">Reset</a>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save changes
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Account status</div></div>
+      <dl class="kv">
+        <dt>Phone</dt><dd>{{ member.phone }}</dd>
+        <dt>Email</dt><dd>{{ member.email or '—' }}</dd>
+        <dt>Role</dt><dd>{{ badge('Staff', 'info', no_dot=true) }}</dd>
+        <dt>Account</dt><dd>{% if member.is_active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Deactivated', 'danger') }}{% endif %}</dd>
+      </dl>
+      <div class="form-section">
+        <div class="form-section-title">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield-half"></use></svg>Access
+        </div>
+        <form method="post" action="/admin/staff/{{ member.id }}/toggle"
+              data-confirm="{{ 'Deactivate this staff member? They will not be able to log in.' if member.is_active else 'Activate this staff member again?' }}">
+          {{ csrf_input() }}
+          <button class="btn {{ 'btn-danger' if member.is_active else 'btn-secondary' }} btn-block" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-{{ 'lock' if member.is_active else 'key-round' }}"></use></svg>
+            {{ "Deactivate staff" if member.is_active else "Activate staff" }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

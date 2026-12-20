@@ -1,113 +1,183 @@
-{# Generic admin page: form (create/edit) + filters + table + actions + pagination.
-   Contract: title_text, count?, columns, rows[{cells, actions}],
-   form?{heading,action,submit,fields[],values{}}, filters?{action,fields[]},
-   refresh?, page?, page_size?, total?, path.
-   cells[i] = str | {href,label} (dict = link, autoescape ke saath).
-   action = {label, url, method?, confirm?, status?} — POST mini-form. #}
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import filter_bar, pagination, csrf_input with context %}
+{# =========================================================================
+   generic/page.html — one polished layout for the CRUD-style modules:
+   complaints, leads, equipment, medicine, notifications, SOS, consent,
+   audit log, admin users, hospital branches, about pages, site settings.
+
+   Context contract (unchanged from the routes):
+     title_text, count?, columns, rows[{cells, actions}],
+     form?{heading, action, submit, fields[], values{}},
+     filters?{action, fields[]}, refresh?, page?, page_size?, total?, path,
+     module_choices (admin users form only).
+   ========================================================================= #}
+{% from "components/ui.html" import badge, notice with context %}
+{% from "components/data.html" import data_table, filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
+
 {% block title %}{{ title_text }} — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title_text }}{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>{{ title_text }}</span>{% endblock %}
+
 {% block head %}
   {% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}
 {% endblock %}
+
 {% block content %}
-<h1>{{ title_text }}{% if count is not none and count is defined %} <span class="muted">({{ count }})</span>{% endif %}</h1>
+{# Title with the count pill instead of "(n)" inside the title #}
+{% set display_title = title_text %}
+{% if count is not none and title_text.endswith(')') and ('(' ~ count ~ ')') in title_text %}
+  {% set display_title = title_text[:title_text.rfind(' (' ~ count ~ ')')] %}
+{% endif %}
 
+{% set descriptions = {
+  'Complaints': 'Complaints filed by patients and relatives — move them through the workflow as you resolve them.',
+  'Leads': 'Enquiries captured from the website and app, with their follow-up status.',
+  'Equipment': 'Hospital asset register with availability, location and maintenance status.',
+  'Medicines': 'Medicine master list used across prescriptions and dispensing.',
+  'Notifications': 'Broadcast in-app and push messages, and review recent delivery history.',
+  'SOS': 'Live emergency alerts — acknowledge immediately, then resolve with a note. Auto-refreshes.',
+  'Consent': 'Nurse consent forms and their verification status.',
+  'Audit log': 'Immutable trail of admin actions across every module.',
+  'Admin users': 'Admin accounts and their module-scoped permissions.',
+  'Hospital branches': 'Branches used across patients, staff and billing.',
+  'About': 'Public information pages — HTML is sanitised on save.',
+  'Site settings': 'Company details printed on bills, payslips and consent PDFs.'
+} %}
+{% set ns = namespace(description='') %}
+{% for key, text in descriptions.items() %}{% if title_text.startswith(key) %}{% set ns.description = text %}{% endif %}{% endfor %}
+{% set description = ns.description %}
+
+{% set has_rows = rows and rows|length > 0 %}
+{% set is_edit = request.query_params.get('edit_id') or request.query_params.get('resolve_id') %}
+
+<div class="page-header">
+  <div>
+    <h2>{{ display_title }}{% if count is not none %}<span class="page-count">{{ count }}</span>{% endif %}</h2>
+    {% if description %}<p class="page-desc">{{ description }}</p>{% endif %}
+  </div>
+  {% if refresh %}
+  <div class="page-actions">
+    <span class="badge badge-info no-dot">
+      <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>Auto-refresh {{ refresh }}s
+    </span>
+  </div>
+  {% endif %}
+</div>
+
+{# ---------------- Create / edit form ---------------- #}
 {% if form %}
-<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;" open>
-  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">{{ form.heading }}</summary>
-  <form method="post" action="{{ form.action }}" style="margin-top:.8rem; max-width:760px;">
+{% set field_count = form.fields|length %}
+<div class="card section">
+  <div class="card-head">
+    <div>
+      <div class="card-title">{{ form.heading }}</div>
+      <div class="card-sub">
+        {% if is_edit %}Editing an existing record — save to apply, or cancel to start a new one.{% else %}Fill in the details below and save.{% endif %}
+      </div>
+    </div>
+    {% if is_edit %}{{ badge('Editing', 'warning') }}{% endif %}
+  </div>
+
+  <form method="post" action="{{ form.action }}">
     {{ csrf_input() }}
-    {% for f in form.fields %}
-      {% set current = f.get('value', '') or form['values'].get(f.name, '') %}
-      {% if f.type|default('text') == 'textarea' %}
-        <label class="field"><span>{{ f.label }}{% if f.required|default(false) %} *{% endif %}</span>
-          <textarea name="{{ f.name }}" rows="{{ f.rows|default(6) }}"
-                    {% if f.required|default(false) %}required{% endif %}
-                    placeholder="{{ f.placeholder|default('') }}">{{ current }}</textarea>
-        </label>
-      {% elif f.type|default('text') == 'select' %}
-        <label class="field"><span>{{ f.label }}</span>
-          <select name="{{ f.name }}">
-            {% for opt in f.options %}
-            <option value="{{ opt }}" {% if opt == current %}selected{% endif %}>{{ opt }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      {% elif f.type == 'modules' %}
-        <fieldset style="border:1px solid var(--border); border-radius:8px; padding:.6rem; margin:.5rem 0">
-          <legend style="font-size:.85rem; color:var(--secondary)">{{ f.label }}</legend>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.3rem">
-            {% for m in module_choices %}
-            <label style="font-size:.88rem; display:flex; gap:.4rem; align-items:center">
-              <input type="checkbox" name="modules" value="{{ m.key }}"
-                     {% if m.checked %}checked{% endif %}> {{ m.label }}
-            </label>
-            {% endfor %}
+    <div class="form-grid">
+      {% for f in form.fields %}
+        {% set current = f.get('value', '') or form['values'].get(f.name, '') %}
+        {% set ftype = f.type|default('text') %}
+        {% set fid = 'f-' ~ f.name %}
+        {% if ftype == 'textarea' %}
+          <div class="field full{% if f.name in ('about', 'terms', 'privacy') %} code-field{% endif %}">
+            <label for="{{ fid }}">{{ f.label }}</label>
+            <textarea id="{{ fid }}" name="{{ f.name }}" rows="{{ f.rows|default(6) }}"
+                      {% if f.required|default(false) %}required aria-required="true"{% endif %}
+                      {% if f.name in ('about', 'terms', 'privacy') %}class="code"{% endif %}
+                      placeholder="{{ f.placeholder|default('') }}">{{ current }}</textarea>
+            {% if f.name in ('about', 'terms', 'privacy') %}
+            <span class="hint">Basic HTML is allowed; scripts and unsafe tags are stripped on save.</span>
+            {% endif %}
           </div>
-          <label style="font-size:.85rem; display:flex; gap:.4rem; align-items:center; margin-top:.5rem; color:var(--danger)">
-            <input type="checkbox" name="confirm_super" value="1">
-            I confirm — this will be a SUPER admin (no module restrictions)
-          </label>
-        </fieldset>
-      {% else %}
-        <label class="field"><span>{{ f.label }}{% if f.required|default(false) %} *{% endif %}</span>
-          <input type="{{ f.type|default('text') }}" name="{{ f.name }}" value="{{ current }}"
-                 {% if f.required|default(false) %}required{% endif %}
-                 placeholder="{{ f.placeholder|default('') }}">
-        </label>
-      {% endif %}
-    {% endfor %}
-    <button class="btn btn-primary" type="submit">{{ form.submit }}</button>
-  </form>
-</details>
-{% endif %}
-
-{% if filters %}
-{{ filter_bar(filters.action, filters.fields) }}
-{% endif %}
-
-{% if columns %}
-<div class="table-wrap">
-  <table class="data-table">
-    <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th>Actions</th></tr></thead>
-    <tbody>
-      {% for row in rows %}
-      <tr>
-        {% for cell in row.cells %}
-        <td>
-          {% if cell is mapping %}<a href="{{ cell.href }}" target="_blank" rel="noopener">{{ cell.label }}</a>
-          {% else %}{{ cell }}{% endif %}
-        </td>
-        {% endfor %}
-        <td>
-          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
-            {% for a in row.actions %}
-              {% if a.method|default('GET') == 'POST' %}
-              <form method="post" action="{{ a.url }}" class="inline"
-                    {% if a.confirm %}data-confirm="{{ a.confirm }}"{% endif %}>
-                {{ csrf_input() }}
-                {% if a.status %}<input type="hidden" name="status" value="{{ a.status }}">{% endif %}
-                <button class="btn btn-sm {% if a.label == 'Delete' %}btn-danger{% endif %}"
-                        type="submit">{{ a.label }}</button>
-              </form>
-              {% else %}
-              <a class="btn btn-sm btn-ghost" href="{{ a.url }}">{{ a.label }}</a>
-              {% endif %}
-            {% endfor %}
+        {% elif ftype == 'select' %}
+          <div class="field">
+            <label for="{{ fid }}">{{ f.label }}</label>
+            <select id="{{ fid }}" name="{{ f.name }}"{% if f.required|default(false) %} required{% endif %}>
+              {% if f.placeholder is defined and f.placeholder %}<option value="">{{ f.placeholder }}</option>{% endif %}
+              {% for opt in f.options %}
+                {% if opt is mapping %}
+                <option value="{{ opt.value }}" {% if opt.value|string == current|string %}selected{% endif %}>{{ opt.label }}</option>
+                {% else %}
+                <option value="{{ opt }}" {% if opt|string == current|string %}selected{% endif %}>{{ opt }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
           </div>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td class="empty" colspan="{{ columns|length + 1 }}">No records found.</td></tr>
+        {% elif ftype == 'modules' %}
+          <fieldset class="fieldset field full">
+            <legend>{{ f.label }}</legend>
+            <div class="check-grid">
+              {% for m in module_choices %}
+              <label class="check-item">
+                <input type="checkbox" name="modules" value="{{ m.key }}" {% if m.checked %}checked{% endif %}>
+                <span>{{ m.label }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="mt-4">
+              <label class="check-item danger" for="confirm_super">
+                <input type="checkbox" id="confirm_super" name="confirm_super" value="1">
+                <span>I confirm — this will be a <strong>SUPER admin</strong> (no module restrictions)</span>
+              </label>
+            </div>
+          </fieldset>
+        {% else %}
+          <div class="field">
+            <label for="{{ fid }}">{{ f.label }}</label>
+            <input type="{{ ftype }}" id="{{ fid }}" name="{{ f.name }}" value="{{ current }}"
+                   {% if f.required|default(false) %}required aria-required="true"{% endif %}
+                   placeholder="{{ f.placeholder|default('') }}"
+                   {% if ftype == 'password' %}autocomplete="new-password"{% endif %}>
+          </div>
+        {% endif %}
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+
+    <div class="form-actions">
+      <span class="hint">Changes are recorded in the audit log with your admin account.</span>
+      {% if is_edit %}<a class="btn btn-ghost" href="{{ path }}">Cancel edit</a>{% endif %}
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-{{ 'save' if form.submit in ('Save', 'Save settings', 'Save pages') else 'send' }}"></use></svg>
+        {{ form.submit }}
+      </button>
+    </div>
+  </form>
 </div>
 {% endif %}
 
-{% if page is defined and total is defined and page is not none %}
-{{ pagination(page, page_size, total, path) }}
+{# ---------------- Filters ---------------- #}
+{% if filters %}
+<div class="card filter-card">
+  {{ filter_bar(filters.action, filters.fields) }}
+</div>
+{% endif %}
+
+{# ---------------- Table ---------------- #}
+{% if columns %}
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">{{ display_title }}</div>
+      <div class="card-sub">
+        {% if total is defined and total is not none %}{{ total }} record{{ '' if total == 1 else 's' }}
+        {% elif rows %}{{ rows|length }} record{{ '' if rows|length == 1 else 's' }}
+        {% else %}No records{% endif %}
+      </div>
+    </div>
+  </div>
+  {{ data_table(columns, rows, row_actions_header='Actions' if has_rows and rows[0].actions else '',
+                empty_title='Nothing here yet',
+                empty_message='Records will appear here as soon as they are created.',
+                empty_icon='inbox') }}
+  {% if page is defined and total is defined and page is not none %}
+  {{ pagination(page, page_size, total, path, show_info=true) }}
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}

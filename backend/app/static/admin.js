@@ -22,10 +22,88 @@
     if (x) x.closest(".toast").remove();
   });
 
-  /* ---- data-confirm forms ---------------------------------------------- */
+  /* ---- data-confirm forms ----------------------------------------------
+     Destructive actions ask through a styled dialog that reuses the shared
+     .modal markup (components.js handles Esc, scrim click and focus trap).
+     Falls back to the native confirm() if the DOM cannot be built. */
+  var confirmEl = null;
+  var pendingForm = null;
+
+  function buildConfirm() {
+    var el = document.createElement("div");
+    el.className = "modal confirm";
+    el.id = "confirm-dialog";
+    el.setAttribute("role", "alertdialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-labelledby", "confirm-dialog-title");
+    el.setAttribute("aria-describedby", "confirm-dialog-desc");
+    el.innerHTML =
+      '<div class="modal-scrim" data-close></div>' +
+      '<div class="modal-panel" data-size="sm">' +
+      '<div class="modal-head"><span class="modal-title" id="confirm-dialog-title">Please confirm</span>' +
+      '<button class="icon-btn" type="button" data-close aria-label="Close">' +
+      '<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></div>' +
+      '<div class="modal-body"><div class="confirm-copy">' +
+      '<span class="confirm-icon" aria-hidden="true">' +
+      '<svg class="icon"><use href="#i-triangle-alert"></use></svg></span>' +
+      '<p id="confirm-dialog-desc"></p></div></div>' +
+      '<div class="modal-actions">' +
+      '<button class="btn btn-secondary" type="button" data-close>Cancel</button>' +
+      '<button class="btn btn-danger" type="button" data-confirm-ok>Confirm</button>' +
+      "</div></div>";
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function closeConfirm() {
+    if (confirmEl) confirmEl.classList.remove("open");
+    pendingForm = null;
+  }
+
   document.addEventListener("submit", function (e) {
     var form = e.target.closest("form[data-confirm]");
-    if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+    if (!form) return;
+    if (form.getAttribute("data-confirm-ok") === "1") {
+      form.removeAttribute("data-confirm-ok");
+      return;
+    }
+    var message = form.getAttribute("data-confirm");
+    if (!message) return;
+    e.preventDefault();
+    try {
+      if (!confirmEl) confirmEl = buildConfirm();
+      confirmEl.querySelector("#confirm-dialog-desc").textContent = message;
+      var title = form.getAttribute("data-confirm-title");
+      confirmEl.querySelector("#confirm-dialog-title").textContent =
+        title || "Please confirm";
+      pendingForm = form;
+      confirmEl.classList.add("open");
+      var cancel = confirmEl.querySelector(".modal-actions .btn-secondary");
+      if (cancel) cancel.focus();
+    } catch (err) {
+      /* very old browser: keep the guard, just use the native prompt */
+      if (window.confirm(message)) form.submit();
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && confirmEl && confirmEl.classList.contains("open")) {
+      closeConfirm();
+    }
+  });
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-confirm-ok]") && pendingForm) {
+      var form = pendingForm;
+      closeConfirm();
+      form.setAttribute("data-confirm-ok", "1");
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+      return;
+    }
+    if (e.target.closest(".modal.confirm [data-close], .modal.confirm .modal-scrim")) {
+      closeConfirm();
+    }
   });
 
   /* ---- [data-close] -> closest <dialog>.close() ------------------------- */

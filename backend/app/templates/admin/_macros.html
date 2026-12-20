@@ -1,87 +1,20 @@
-{# Reusable macros — table, pagination, filter bar, modal confirm, form field #}
+{# =========================================================================
+   admin/_macros.html — compatibility shim.
 
-{% macro table(headers, rows, key_attr='id') %}
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>{% for h in headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-        {% for row in rows %}
-        <tr>
-          {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
-        </tr>
-        {% endfor %}
-      {% else %}
-        <tr><td class="empty" colspan="{{ headers|length }}">No records found.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
-</div>
-{% endmacro %}
+   Older module templates imported helpers from here. Everything now lives
+   in templates/components/*.html so there is exactly ONE implementation of
+   each control. New templates should import the components directly:
 
-{% macro pagination(page, page_size, total, base_path) %}
-{% set pages = ((total - 1) // page_size) + 1 if total > 0 else 1 %}
-{% if pages > 1 %}
-<nav class="pagination" aria-label="Pagination">
-  {% if page > 1 %}
-  <a class="btn btn-ghost" href="{{ base_path }}?page={{ page - 1 }}&page_size={{ page_size }}">&larr; Prev</a>
-  {% endif %}
-  <span class="page-info">Page {{ page }} / {{ pages }} ({{ total }} total)</span>
-  {% if page < pages %}
-  <a class="btn btn-ghost" href="{{ base_path }}?page={{ page + 1 }}&page_size={{ page_size }}">Next &rarr;</a>
-  {% endif %}
-</nav>
-{% endif %}
-{% endmacro %}
+     {% from "components/ui.html" import page_header, badge, empty_state with context %}
+     {% from "components/data.html" import data_table, filter_bar, pagination with context %}
+     {% from "components/forms.html" import form_field, select, csrf_input with context %}
+   ========================================================================= #}
+{% from "components/data.html" import data_table, filter_bar, pagination, cell, _actions with context %}
+{% from "components/forms.html" import form_field, csrf_input, select, textarea, toggle, checkbox_group with context %}
+{% from "components/overlays.html" import confirm_dialog with context %}
+{% from "components/ui.html" import badge, empty_state, page_header, status_badge with context %}
 
-{% macro filter_bar(action, fields) %}
-<form class="filter-bar" method="get" action="{{ action }}">
-  {% for f in fields %}
-  <label class="field">
-    <span>{{ f.label }}</span>
-    {% if f.type == 'select' %}
-    <select name="{{ f.name }}">
-      <option value="">All</option>
-      {% for opt in f.options %}
-      <option value="{{ opt }}" {% if f.value == opt %}selected{% endif %}>{{ opt }}</option>
-      {% endfor %}
-    </select>
-    {% else %}
-    <input type="{{ f.type or 'text' }}" name="{{ f.name }}" value="{{ f.value or '' }}" placeholder="{{ f.placeholder or '' }}">
-    {% endif %}
-  </label>
-  {% endfor %}
-  <button class="btn" type="submit">Filter</button>
-  <a class="btn btn-ghost" href="{{ action }}">Reset</a>
-</form>
-{% endmacro %}
-
-{% macro modal_confirm(id, title, message, action, submit_label='Confirm', method='post') %}
-<dialog class="modal" id="{{ id }}">
-  <form method="{{ method }}" action="{{ action }}">
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <h3>{{ title }}</h3>
-    <p>{{ message }}</p>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" type="button" data-close>Cancel</button>
-      <button class="btn btn-danger" type="submit">{{ submit_label }}</button>
-    </div>
-  </form>
-</dialog>
-{% endmacro %}
-
-{% macro form_field(name, label, value='', type='text', required=false, placeholder='', hint='') %}
-<label class="field">
-  <span>{{ label }}{% if required %} *{% endif %}</span>
-  <input type="{{ type }}" id="{{ name }}" name="{{ name }}"
-         value="{{ value }}" {% if required %}required{% endif %}
-         placeholder="{{ placeholder }}">
-  {% if hint %}<small>{{ hint }}</small>{% endif %}
-</label>
-{% endmacro %}
-
-{% macro csrf_input() %}
-<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+{# Legacy table(headers, rows, key_attr) — rows are plain value lists. #}
+{% macro table(headers, rows, key_attr='id', empty_title='Nothing here yet', empty_message='Records will appear here once created.') %}
+{{ data_table(headers, rows, empty_title=empty_title, empty_message=empty_message) }}
 {% endmacro %}

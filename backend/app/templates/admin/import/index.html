@@ -1,94 +1,148 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import csrf_input with context %}
+{% from "components/ui.html" import badge, stepper, notice with context %}
+{% from "components/forms.html" import csrf_input with context %}
 {% block title %}Data Import — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Data Import{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Data import</span>{% endblock %}
+
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Data Import</h1>
-    <p class="muted">Excel (.xlsx) se nurses, patients, doctors, leads aur
-    related records bulk mein import karein — preview ke baad, safely.</p>
+    <h2>Data import</h2>
+    <p class="page-desc">Bulk-import nurses, patients, doctors, leads and related records from an Excel workbook — previewed before anything is saved.</p>
   </div>
 </div>
 
+{{ stepper([
+  {'label': 'Upload', 'state': 'active'},
+  {'label': 'Detect'},
+  {'label': 'Preview'},
+  {'label': 'Confirm'},
+  {'label': 'Report'}
+]) }}
+
 {% if running %}
-<div class="flash flash-warn">Ek import abhi chal raha hai — naya upload
-ruka hai. Uske khatam hone ka wait karein.</div>
+<div class="section">
+  {{ notice('Another import is running right now — a new upload is paused until it finishes.', 'warning', title='Import in progress') }}
+</div>
 {% endif %}
 
-<div class="row">
-  <div class="col">
-    <div class="card">
-      <div class="card-head"><div class="card-title">1 · Upload workbook</div></div>
-      <form method="post" action="/admin/import/upload" enctype="multipart/form-data">
-        {{ csrf_input() }}
-        <p class="muted">Sirf <b>.xlsx</b> (max {{ max_mb }} MB).
-        Macros (.xlsm) allowed nahi hain.</p>
-        <p><input type="file" name="file" accept=".xlsx" required></p>
-        <button class="btn btn-primary" type="submit" {% if running %}disabled{% endif %}>
-          Upload &amp; preview
-        </button>
-      </form>
-      <div class="card-foot">
-        <b>Pehli baar?</b> Bulk-add templates:
-        <a href="/admin/import/template/nurses.xlsx">Nurses</a> ·
-        <a href="/admin/import/template/patients.xlsx">Patients</a> ·
-        <a href="/admin/import/template/doctors.xlsx">Doctors</a> ·
-        <a href="/admin/import/template/leads.xlsx">Leads</a>
+<div class="grid grid-side section">
+  {# ---------------- Upload ---------------- #}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">1 · Upload workbook</div>
+        <div class="card-sub">Only .xlsx files. Macros (.xlsm) are rejected.</div>
       </div>
     </div>
+    <form method="post" action="/admin/import/upload" enctype="multipart/form-data">
+      {{ csrf_input() }}
+      <div class="field">
+        <label for="import-file">Workbook file<span class="req" aria-hidden="true">*</span></label>
+        <input class="file-input" type="file" id="import-file" name="file" accept=".xlsx" required
+               {% if running %}disabled{% endif %}>
+        <span class="hint">Maximum {{ max_mb }} MB. Uploading never writes data — you always get a preview first.</span>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" {% if running %}disabled{% endif %}>
+          <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Upload &amp; preview
+        </button>
+      </div>
+    </form>
 
-    <div class="card">
-      <div class="card-head"><div class="card-title">Safety notes</div></div>
-      <ul class="muted">
-        <li>Import se pehle <b>database ka backup</b> lein
-            (db-backup instructions dekhein).</li>
-        <li>Re-upload safe hai — same file dobara par <b>0 naye records</b>.</li>
-        <li>Imported users ka password nahi hota — login <b>phone + OTP</b> se.</li>
-        <li>Workbook mein personal data hai (Aadhaar, bank, health) —
-            import ke baad file email/chat se delete karein.</li>
-      </ul>
+    <div class="form-section">
+      <div class="form-section-title">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Empty templates
+      </div>
+      <div class="template-links">
+        <a class="template-link" href="/admin/import/template/nurses.xlsx"><svg class="icon"><use href="#i-file-spreadsheet"></use></svg>Nurses</a>
+        <a class="template-link" href="/admin/import/template/patients.xlsx"><svg class="icon"><use href="#i-file-spreadsheet"></use></svg>Patients</a>
+        <a class="template-link" href="/admin/import/template/doctors.xlsx"><svg class="icon"><use href="#i-file-spreadsheet"></use></svg>Doctors</a>
+        <a class="template-link" href="/admin/import/template/leads.xlsx"><svg class="icon"><use href="#i-file-spreadsheet"></use></svg>Leads</a>
+      </div>
     </div>
   </div>
 
-  <div class="col">
-    <div class="card">
-      <div class="card-head"><div class="card-title">Import history</div></div>
-      {% if batches %}
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th>File</th><th>By</th><th>When</th>
-                <th>Created</th><th>Errors</th><th>Status</th><th></th></tr>
-          </thead>
-          <tbody>
-            {% for b in batches %}
-            <tr>
-              <td>{{ b.file_name }}</td>
-              <td>{{ b.created_by }}</td>
-              <td>{{ b.created_at }}</td>
-              <td>{{ b.created }}</td>
-              <td>{{ b.errors }}</td>
-              <td>
-                {% if b.status == 'DONE' %}<span class="badge badge-success">Done</span>
-                {% elif b.status == 'RUNNING' %}<span class="badge badge-info">Running</span>
-                {% elif b.status == 'FAILED' %}<span class="badge badge-danger">Failed</span>
-                {% elif b.status == 'ROLLED_BACK' %}<span class="badge badge-neutral">Rolled back</span>
-                {% else %}<span class="badge badge-neutral">{{ b.status }}</span>{% endif %}
-              </td>
-              <td><a class="btn btn-ghost btn-sm" href="/admin/import/{{ b.id }}">View report</a></td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+  {# ---------------- Safety ---------------- #}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Safety notes</div>
+        <div class="card-sub">Read this before the first import.</div>
       </div>
-      {% else %}
-      <div class="empty">
-        <div class="empty-icon">↑</div>
-        <p>Abhi tak koi import nahi hua.</p>
-      </div>
-      {% endif %}
     </div>
+    <ul class="check-group muted small">
+      <li>Take a <strong>database backup</strong> before importing (see the db-backup instructions).</li>
+      <li>Re-uploading the same file is safe — it creates <strong>0 new records</strong>.</li>
+      <li>Imported users have no password — they sign in with <strong>phone + OTP</strong>.</li>
+      <li>The workbook contains personal data (Aadhaar, bank, health) — delete the file after importing.</li>
+    </ul>
+  </div>
+</div>
+
+{# ---------------- History ---------------- #}
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Import history</div>
+      <div class="card-sub">Latest 100 batches</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">File</th>
+          <th scope="col">By</th>
+          <th scope="col">When</th>
+          <th scope="col" class="amount">Created</th>
+          <th scope="col" class="amount">Errors</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="row-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td data-label="File">
+            <div class="cell-main">
+              <svg class="icon muted" aria-hidden="true"><use href="#i-file-spreadsheet"></use></svg>
+              <span class="cell-clamp" title="{{ b.file_name }}">{{ b.file_name }}</span>
+            </div>
+          </td>
+          <td data-label="By">{{ b.created_by }}</td>
+          <td data-label="When" class="nowrap">{{ b.created_at }}</td>
+          <td data-label="Created" class="amount">{{ b.created }}</td>
+          <td data-label="Errors" class="amount">
+            {% if b.errors %}<span class="badge badge-danger no-dot">{{ b.errors }}</span>{% else %}0{% endif %}
+          </td>
+          <td data-label="Status">
+            {% if b.status == 'DONE' %}{{ badge('Done', 'success') }}
+            {% elif b.status == 'RUNNING' %}{{ badge('Running', 'info') }}
+            {% elif b.status == 'FAILED' %}{{ badge('Failed', 'danger') }}
+            {% elif b.status == 'ROLLED_BACK' %}{{ badge('Rolled back', 'neutral') }}
+            {% elif b.status == 'QUEUED' %}{{ badge('Queued', 'warning') }}
+            {% else %}{{ badge(b.status, 'neutral') }}{% endif %}
+          </td>
+          <td data-label="Actions" class="row-actions">
+            <div class="cell-actions">
+              <a class="btn btn-sm btn-secondary" href="/admin/import/{{ b.id }}">View report</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="7">
+            <div class="empty">
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg></div>
+              <h3>No imports yet</h3>
+              <p>Upload a workbook above to see its preview and report here.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 {% endblock %}

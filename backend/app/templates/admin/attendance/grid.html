@@ -1,114 +1,218 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, summary_item, notice, legend_chips with context %}
+{% from "components/forms.html" import csrf_input with context %}
 {% block title %}Attendance — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Attendance{% endblock %}
-{% block head %}
-<style>
-  .cal { border-collapse: collapse; width: 100%; max-width: 760px; background:#fff; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
-  .cal th { background: var(--light); color: var(--secondary); font-size:.78rem; padding:.4rem; }
-  .cal td { border:1px solid var(--border); height:52px; width:14.28%; text-align:center; vertical-align:middle; font-size:.8rem; position:relative; }
-  .cal .day-num { font-weight:700; color: var(--secondary); display:block; }
-  .cell-PRESENT { background:#E2F4EC; } .cell-PRESENT .day-num { color: var(--success); }
-  .cell-LATE { background:#FDF1E3; } .cell-LATE .day-num { color:#B26A16; }
-  .cell-ABSENT { background:#FBE9E9; } .cell-ABSENT .day-num { color: var(--danger); }
-  .cell-FUTURE { background:#F1F4F3; color:#9AA5A1; }
-  .legend span { display:inline-block; padding:.15rem .6rem; margin-right:.5rem; border-radius:999px; font-size:.78rem; }
-  .lg-p { background:#E2F4EC; color:var(--success);} .lg-l { background:#FDF1E3; color:#B26A16;}
-  .lg-a { background:#FBE9E9; color:var(--danger);} .lg-f { background:#F1F4F3; color:#9AA5A1;}
-</style>
-{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Attendance</span>{% endblock %}
+
 {% block content %}
-<h1>Attendance</h1>
-
-<form class="filter-bar" method="get" action="/admin/attendance">
-  <label class="field"><span>Nurse *</span>
-    <select name="nurse_id" required>
-      <option value="">— choose —</option>
-      {% for n in nurses %}
-      <option value="{{ n.id }}" {% if nurse and n.id == nurse.id|string %}selected{% endif %}>{{ n.label }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label class="field"><span>Month</span>
-    <input type="month" name="month" value="{{ month }}">
-  </label>
-  <button class="btn" type="submit">Show</button>
-</form>
-
-{% if nurse %}
-<h2>{{ nurse.name or nurse.phone }} — {{ grid.year }}-{{ '%02d'|format(grid.month) }}
-  <span class="muted">(shift: {{ grid.shift or '—' }})</span>
-</h2>
-<p class="legend">
-  <span class="lg-p">Present {{ grid.counts.present }}</span>
-  <span class="lg-l">Late {{ grid.counts.late }}</span>
-  <span class="lg-a">Absent {{ grid.counts.absent }}</span>
-  <span class="lg-f">Upcoming {{ grid.counts.future }}</span>
-</p>
-
-<table class="cal" role="grid" aria-label="Monthly attendance grid">
-  <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
-  <tbody>
-    {% for week in grid.weeks %}
-    <tr>
-      {% for cell in week %}
-        {% if cell.empty %}
-        <td class="cell-FUTURE"></td>
-        {% else %}
-        <td class="cell-{{ cell.status }}" data-status="{{ cell.status }}" data-date="{{ cell.date }}"
-            title="{{ cell.date }} — {{ cell.status }}">
-          <span class="day-num">{{ cell.day }}</span>
-          {% if cell.status == 'LATE' %}late{% elif cell.status == 'PRESENT' %}ok{% elif cell.status == 'ABSENT' %}absent{% endif %}
-        </td>
-        {% endif %}
-      {% endfor %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-
-<h2>Punches</h2>
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr><th>Date</th><th>In</th><th>Out</th><th>Method</th><th>Face score</th><th>GPS</th><th>Map</th></tr>
-    </thead>
-    <tbody>
-      {% if punch_rows %}
-      {% for p in punch_rows %}
-      <tr>
-        <td>{{ p.date }}</td>
-        <td>{{ p.punch_in.strftime('%H:%M') if p.punch_in else '—' }}</td>
-        <td>{{ p.punch_out.strftime('%H:%M') if p.punch_out else '—' }}</td>
-        <td>{{ p.method or '—' }}</td>
-        <td>{{ '%.3f'|format(p.face_score) if p.face_score is not none else '—' }}</td>
-        <td>{% if p.latitude is not none %}{{ '%.5f'|format(p.latitude) }}, {{ '%.5f'|format(p.longitude) }} (±{{ p.accuracy|int if p.accuracy is not none else '?' }}m){% else %}—{% endif %}</td>
-        <td>{% if p.map_link %}<a href="{{ p.map_link }}" target="_blank" rel="noopener">Open map</a>{% else %}—{% endif %}</td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="7">No punches this month.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+<div class="page-header">
+  <div>
+    <h2>Attendance</h2>
+    <p class="page-desc">Monthly punch-in grid with face score and GPS verification, plus manual corrections.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/admin/attendance/live-map">
+      <svg class="icon" aria-hidden="true"><use href="#i-map-pin"></use></svg>Live duty map
+    </a>
+  </div>
 </div>
 
-<h2>Manual Correction</h2>
-<div class="card" style="padding:1rem; max-width:560px;">
+{# ---------------- Nurse + month picker ---------------- #}
+<div class="card filter-card">
+  <form class="filter-bar flush" method="get" action="/admin/attendance">
+    <div class="field">
+      <label for="nurse_id">Nurse<span class="req" aria-hidden="true">*</span></label>
+      <select id="nurse_id" name="nurse_id" required>
+        <option value="">Choose a nurse…</option>
+        {% for n in nurses %}
+        <option value="{{ n.id }}" {% if nurse and n.id == nurse.id|string %}selected{% endif %}>{{ n.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="month">Month</label>
+      <input type="month" id="month" name="month" value="{{ month }}">
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>Show attendance
+      </button>
+      <a class="btn btn-ghost" href="/admin/attendance">Reset</a>
+    </div>
+  </form>
+</div>
+
+{% if nurse %}
+{# ---------------- Month summary ---------------- #}
+<div class="section-head">
+  <div>
+    <div class="section-title">
+      {{ nurse.name or nurse.phone }}
+      <span class="muted small">{{ grid.year }}-{{ '%02d'|format(grid.month) }}</span>
+      {% if grid.shift %}{{ badge(grid.shift|replace('_', ' ')|title, 'info', no_dot=true) }}{% endif %}
+    </div>
+    <div class="section-desc">Shift timing decides whether a punch counts as late.</div>
+  </div>
+</div>
+
+<div class="summary-grid section">
+  {{ summary_item('Present', grid.counts.present, 'success') }}
+  {{ summary_item('Late', grid.counts.late, 'warning') }}
+  {{ summary_item('Absent', grid.counts.absent, 'danger') }}
+  {{ summary_item('Upcoming', grid.counts.future, 'neutral') }}
+</div>
+
+{# ---------------- Calendar ---------------- #}
+<div class="card section">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Month grid</div>
+      <div class="card-sub">Each day shows the recorded attendance status.</div>
+    </div>
+    {{ legend_chips([
+      {'label': 'Present', 'tone': 'success', 'value': grid.counts.present},
+      {'label': 'Late', 'tone': 'warning', 'value': grid.counts.late},
+      {'label': 'Absent', 'tone': 'danger', 'value': grid.counts.absent},
+      {'label': 'Upcoming', 'tone': 'neutral', 'value': grid.counts.future}
+    ]) }}
+  </div>
+
+  <div class="cal-wrap">
+    <table class="cal" role="grid" aria-label="Monthly attendance grid">
+      <thead>
+        <tr>
+          <th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th>
+          <th scope="col">Thu</th><th scope="col">Fri</th><th scope="col">Sat</th><th scope="col">Sun</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for week in grid.weeks %}
+        <tr>
+          {% for cell in week %}
+          {% if cell.empty %}
+          <td class="cell-empty" aria-hidden="true"></td>
+          {% else %}
+          <td class="cell-{{ cell.status }}" data-status="{{ cell.status }}" data-date="{{ cell.date }}"
+              title="{{ cell.date }} — {{ cell.status|title }}">
+            <span class="day-num">{{ cell.day }}</span>
+            {% if cell.status == 'LATE' %}Late
+            {% elif cell.status == 'PRESENT' %}Present
+            {% elif cell.status == 'ABSENT' %}Absent
+            {% else %}—{% endif %}
+          </td>
+          {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---------------- Punches ---------------- #}
+<div class="card table-card section">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Punches</div>
+      <div class="card-sub">Face score and GPS are recorded for every punch.</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Punch in</th>
+          <th scope="col">Punch out</th>
+          <th scope="col">Method</th>
+          <th scope="col">Face score</th>
+          <th scope="col">GPS</th>
+          <th scope="col" class="row-actions">Map</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in punch_rows %}
+        <tr>
+          <td data-label="Date" class="nowrap">{{ p.date }}</td>
+          <td data-label="Punch in" class="nowrap">{{ p.punch_in.strftime('%H:%M') if p.punch_in else '—' }}</td>
+          <td data-label="Punch out" class="nowrap">{{ p.punch_out.strftime('%H:%M') if p.punch_out else '—' }}</td>
+          <td data-label="Method">{{ p.method or '—' }}</td>
+          <td data-label="Face score" class="num-cell">{{ '%.3f'|format(p.face_score) if p.face_score is not none else '—' }}</td>
+          <td data-label="GPS" class="mono">
+            {% if p.latitude is not none %}{{ '%.5f'|format(p.latitude) }}, {{ '%.5f'|format(p.longitude) }}
+            <span class="muted">(±{{ p.accuracy|int if p.accuracy is not none else '?' }} m)</span>
+            {% else %}—{% endif %}
+          </td>
+          <td data-label="Map" class="row-actions">
+            {% if p.map_link %}
+            <a class="btn btn-sm btn-ghost" href="{{ p.map_link }}" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>Open
+            </a>
+            {% else %}<span class="dash">—</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="7">
+            <div class="empty">
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg></div>
+              <h3>No punches this month</h3>
+              <p>Punches appear here once the nurse checks in from the app.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---------------- Manual correction ---------------- #}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Manual correction</div>
+      <div class="card-sub">Set method to MANUAL and write an audit-log entry.</div>
+    </div>
+  </div>
   <form method="post" action="/admin/attendance/correct">
     {{ csrf_input() }}
     <input type="hidden" name="nurse_id" value="{{ nurse.id }}">
-    <label class="field"><span>Date *</span><input type="date" name="date" required></label>
-    <label class="field"><span>Punch in</span><input type="datetime-local" name="punch_in"></label>
-    <label class="field"><span>Punch out</span><input type="datetime-local" name="punch_out"></label>
-    <label class="field"><span>Reason *</span>
-      <input name="reason" required minlength="3" placeholder="missed punch / wrong time ...">
-    </label>
-    <button class="btn btn-primary" type="submit">Apply Correction</button>
-    <small class="muted">Sets method=MANUAL and writes an audit log entry.</small>
+    <div class="form-grid">
+      <div class="field">
+        <label for="correction-date">Date<span class="req" aria-hidden="true">*</span></label>
+        <input type="date" id="correction-date" name="date" required>
+      </div>
+      <div class="field">
+        <label for="correction-reason">Reason<span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="correction-reason" name="reason" required minlength="3"
+               placeholder="Missed punch / wrong time…">
+        <span class="hint">Visible in the audit log.</span>
+      </div>
+      <div class="field">
+        <label for="punch-in">Punch in</label>
+        <input type="datetime-local" id="punch-in" name="punch_in">
+      </div>
+      <div class="field">
+        <label for="punch-out">Punch out</label>
+        <input type="datetime-local" id="punch-out" name="punch_out">
+      </div>
+    </div>
+    <div class="form-actions">
+      <span class="hint">Corrections overwrite the stored punch times for that date.</span>
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Apply correction
+      </button>
+    </div>
   </form>
 </div>
 {% else %}
-<p class="muted">Select a nurse to view a month.</p>
+<div class="card">
+  <div class="empty">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg></div>
+    <h3>Select a nurse to view attendance</h3>
+    <p>Pick a nurse and month above to see the punch grid, GPS and face verification details.</p>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

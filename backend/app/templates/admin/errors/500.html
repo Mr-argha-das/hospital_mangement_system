@@ -1,10 +1,23 @@
 {% extends "admin/base.html" %}
 {% block title %}500 — Server Error{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Server error</span>{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="error-code">500</div>
-  <h1>Something Went Wrong</h1>
-  <p class="muted">Server error — please try again or check the logs.</p>
-  <a class="btn btn-primary" href="/admin">Back to Dashboard</a>
+  <div>
+    <div class="error-icon" aria-hidden="true">
+      <svg class="icon"><use href="#i-triangle-alert"></use></svg>
+    </div>
+    <div class="error-code">500</div>
+    <h1>Something Went Wrong</h1>
+    <p class="muted">The server hit an unexpected error. Please retry — if it keeps happening, check the server logs.</p>
+    <div class="error-actions">
+      <a class="btn btn-primary" href="/admin">
+        <svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"></use></svg>Back to dashboard
+      </a>
+      <a class="btn btn-ghost" href="/admin/settings/audit">
+        <svg class="icon" aria-hidden="true"><use href="#i-clipboard-list"></use></svg>Open audit log
+      </a>
+    </div>
+  </div>
 </div>
 {% endblock %}

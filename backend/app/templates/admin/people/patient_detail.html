@@ -1,113 +1,212 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, status_badge, notice with context %}
+{% from "components/data.html" import data_table with context %}
+{% from "components/forms.html" import form_field, select, csrf_input with context %}
 {% block title %}{{ profile.name or owner.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}
-<a href="/admin">Home</a> <span>/</span> <a href="/admin/patients">Patients</a> <span>/</span> {{ profile.name or owner.phone }}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/patients">Patients</a> <span>/</span> <span>{{ profile.name or owner.phone }}</span>
 {% endblock %}
+
 {% block content %}
-<h1>{{ profile.name or owner.phone }}
-  {%- set pstatus = profile.status or "OPEN" -%}
-  {% if pstatus == "BLOCKED" or not owner.is_active %}<span class="badge badge-danger">BLOCKED</span>
-  {% elif pstatus == "CLOSED" %}<span class="badge badge-neutral">CLOSED</span>
-  {% else %}<span class="badge badge-success">OPEN</span>{% endif %}
-</h1>
+{%- set pstatus = profile.status or "OPEN" -%}
+{%- set derived_closed = profile.service_end and profile.service_end <= today -%}
 
-{%- if profile.service_start or profile.service_end -%}
-<p class="muted" data-service-window>
-  Service window:
-  <b>{{ profile.service_start.strftime("%Y-%m-%d") if profile.service_start else "—" }}</b>
-  →
-  <b>{{ profile.service_end.strftime("%Y-%m-%d") if profile.service_end else "—" }}</b>
-  {%- if profile.service_end and profile.service_end <= today %}
-  — end date aaj se pehle hai ⇒ <b>status CLOSED (derived)</b>.
-  {%- elif profile.service_end %}
-  — end date future hai ⇒ <b>status OPEN / Active</b>.
-  {%- else %}
-  — koi end date nahi ⇒ <b>Active</b>.
-  {%- endif %}
-  {%- if (profile.status or "OPEN") != ("CLOSED" if (profile.service_end and profile.service_end <= today) else "OPEN") %}
-  <span class="badge badge-warning">Stored status derived se alag hai — check karein</span>
-  {%- endif %}
-</p>
-{%- endif %}
+<a class="back-link" href="/admin/patients">
+  <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>All patients
+</a>
 
-<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
-  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
-    <h2 style="margin-top:0">Edit Profile</h2>
-    <form method="post" action="/admin/patients/{{ owner.id }}/update">
-      {{ csrf_input() }}
-      {{ form_field("name", "Name *", value=profile.name or owner.name, required=true) }}
-      <div style="display:flex; gap:.6rem;">
-        {{ form_field("age", "Age", value=profile.age if profile.age is not none else "", type="number") }}
-        <label class="field"><span>Gender</span>
-          <select name="gender">
-            {% for g in ["", "MALE", "FEMALE", "OTHER"] %}
-            <option value="{{ g }}" {% if profile.gender == g %}selected{% endif %}>{{ g or "—" }}</option>
-            {% endfor %}
-          </select>
-        </label>
+<div class="page-header">
+  <div class="detail-head">
+    <span class="avatar lg" aria-hidden="true">{{ (profile.name or owner.phone)[:2]|upper }}</span>
+    <div class="detail-head-main">
+      <div class="detail-name">{{ profile.name or "Unnamed patient" }}</div>
+      <div class="detail-meta">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>{{ owner.phone }}</span>
+        {% if profile.age is not none %}<span><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>{{ profile.age }} years</span>{% endif %}
+        {% if profile.gender %}<span>{{ profile.gender|title }}</span>{% endif %}
+        {% if profile.created_at %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>Joined {{ profile.created_at.strftime('%d %b %Y') }}</span>{% endif %}
       </div>
-      {{ form_field("address", "Address", value=profile.address or "") }}
-      {{ form_field("diagnosis", "Diagnosis", value=profile.diagnosis or "") }}
-      <button class="btn btn-primary" type="submit">Save</button>
-    </form>
-    <form method="post" action="/admin/patients/{{ owner.id }}/status" class="inline"
-          style="margin-top:.8rem"
-          data-confirm="Change this patient's status? Blocked patients cannot log in.">
-      {{ csrf_input() }}
-      <input type="hidden" name="return_to" value="/admin/patients/{{ owner.id }}">
-      <label class="field"><span>Status</span>
-        <select name="status">
-          {%- set pstatus = profile.status or "OPEN" -%}
-          <option value="OPEN"{% if pstatus == "OPEN" %} selected{% endif %}>Open — active case</option>
-          <option value="CLOSED"{% if pstatus == "CLOSED" %} selected{% endif %}>Closed — discharged</option>
-          <option value="BLOCKED"{% if pstatus == "BLOCKED" %} selected{% endif %}>Blocked — login disabled</option>
-        </select>
-      </label>
-      <button class="btn btn-secondary" type="submit">Set status</button>
-    </form>
+      <div class="badge-row">
+        {% if pstatus == "BLOCKED" or not owner.is_active %}{{ badge('Blocked', 'danger') }}
+        {% elif pstatus == "CLOSED" %}{{ badge('Closed', 'neutral') }}
+        {% else %}{{ badge('Open case', 'success') }}{% endif %}
+        {% if profile.diagnosis %}{{ badge(profile.diagnosis|truncate(40, true), 'info', no_dot=true) }}{% endif %}
+      </div>
+    </div>
   </div>
-
-  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
-    <h2 style="margin-top:0">Assign Nurse (duty)</h2>
-    <form method="post" action="/admin/patients/{{ owner.id }}/assign-nurse">
-      {{ csrf_input() }}
-      <label class="field"><span>Nurse *</span>
-        <select name="nurse_id" required>
-          <option value="">— choose —</option>
-          {% for n in nurses %}<option value="{{ n.id }}">{{ n.name or "Nurse" }} — {{ n.phone }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Shift *</span>
-        <select name="shift" required><option>DAY</option><option>NIGHT</option><option>24_HOURS</option></select>
-      </label>
-      <label class="field"><span>Care role *</span>
-        <select name="care_role" required><option>NURSING</option><option>CARETAKER</option><option>BABY_CARETAKER</option></select>
-      </label>
-      <div style="display:flex; gap:.6rem;">
-        {{ form_field("price_rupees", "Price/day (₹) *", type="number", required=true, placeholder="1000") }}
-        {{ form_field("duration_days", "Days", type="number", placeholder="30") }}
-      </div>
-      <button class="btn btn-primary" type="submit">Assign Nurse</button>
-    </form>
-
-    <h2>Assign Doctor</h2>
-    <form method="post" action="/admin/patients/{{ owner.id }}/assign-doctor">
-      {{ csrf_input() }}
-      <label class="field"><span>Doctor *</span>
-        <select name="doctor_id" required>
-          <option value="">— choose —</option>
-          {% for d in doctors %}<option value="{{ d.id }}">{{ d.label }}</option>{% endfor %}
-        </select>
-      </label>
-      <button class="btn" type="submit">Assign Doctor</button>
-    </form>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/admin/visits?q={{ owner.phone }}">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar-range"></use></svg>Doctor visits
+    </a>
   </div>
 </div>
 
-<h2>Duties (nurses)</h2>
-{{ table(["Nurse", "Shift", "Care role", "Price/day (₹)", "Active"], duty_rows) }}
+{# ---------- Service window (derived status explainer) ---------- #}
+{% if profile.service_start or profile.service_end %}
+<div class="section" data-service-window>
+  <div class="notice notice-info">
+    <svg class="icon" aria-hidden="true"><use href="#i-calendar-range"></use></svg>
+    <div class="notice-body">
+      <div class="notice-title">Service window</div>
+      {{ profile.service_start.strftime("%Y-%m-%d") if profile.service_start else "—" }}
+      →
+      {{ profile.service_end.strftime("%Y-%m-%d") if profile.service_end else "—" }}.
+      {% if derived_closed %}
+      The end date is in the past, so the derived status is <strong>status CLOSED (derived)</strong>.
+      {% elif profile.service_end %}
+      The end date is in the future, so the derived status is <strong>OPEN / Active</strong>.
+      {% else %}
+      No end date is set, so the case stays <strong>Active</strong>.
+      {% endif %}
+    </div>
+  </div>
+  {% if (profile.status or "OPEN") != ("CLOSED" if derived_closed else "OPEN") %}
+  <div class="mt-3">
+    {{ notice('The stored status differs from the derived status — please confirm the correct case state.', 'warning', title='Status mismatch') }}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
 
-<h2>Doctor Visits</h2>
-{{ table(["Doctor", "Status", "Started"], visit_rows) }}
+<div class="grid grid-side">
+  {# ======================= Main ======================= #}
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Patient details</div>
+          <div class="card-sub">Update the care profile for this case.</div>
+        </div>
+      </div>
+      <form method="post" action="/admin/patients/{{ owner.id }}/update">
+        {{ csrf_input() }}
+        <div class="form-grid">
+          {{ form_field("name", "Full name", value=profile.name or owner.name, required=true, placeholder="Patient name") }}
+          <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender">
+              {% for g in ["", "MALE", "FEMALE", "OTHER"] %}
+              <option value="{{ g }}" {% if profile.gender == g %}selected{% endif %}>{{ g|title if g else 'Not specified' }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {{ form_field("age", "Age", value=profile.age if profile.age is not none else "", type="number", min="0", max="120", placeholder="Years") }}
+          {{ form_field("address", "Address", value=profile.address or "", placeholder="House, area, city") }}
+          {{ form_field("diagnosis", "Diagnosis / condition", value=profile.diagnosis or "", placeholder="e.g. Post-operative care") }}
+        </div>
+        <div class="form-actions">
+          <span class="hint">Changes are audit-logged with your admin account.</span>
+          <a class="btn btn-ghost" href="/admin/patients/{{ owner.id }}">Reset</a>
+          <button class="btn btn-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save changes
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Duties (nurses)</div>
+          <div class="card-sub">Nurses currently assigned to this patient.</div>
+        </div>
+      </div>
+      {{ data_table(["Nurse", "Shift", "Care role", "Price/day (₹)", "Active"], duty_rows,
+                    empty_title='No nurse assigned yet',
+                    empty_message='Assign a nurse from the panel on the right to start care coverage.',
+                    empty_icon='users') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Doctor visits</div>
+          <div class="card-sub">Consultations linked to this patient.</div>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/admin/visits?q={{ owner.phone }}">All visits</a>
+      </div>
+      {{ data_table(["Doctor", "Status", "Started"], visit_rows,
+                    empty_title='No doctor visits yet',
+                    empty_message='Assign a doctor to open the first consultation.',
+                    empty_icon='stethoscope') }}
+    </div>
+  </div>
+
+  {# ======================= Side ======================= #}
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Case status</div>
+        {{ badge(('Closed' if pstatus == 'CLOSED' else ('Blocked' if pstatus == 'BLOCKED' else 'Open')), ('neutral' if pstatus == 'CLOSED' else ('danger' if pstatus == 'BLOCKED' else 'success'))) }}
+      </div>
+      <form method="post" action="/admin/patients/{{ owner.id }}/status"
+            data-confirm="Change this patient's status? Blocked patients cannot log in.">
+        {{ csrf_input() }}
+        <input type="hidden" name="return_to" value="/admin/patients/{{ owner.id }}">
+        <div class="field">
+          <label for="patient-status">Status</label>
+          <select id="patient-status" name="status">
+            <option value="OPEN"{% if pstatus == "OPEN" %} selected{% endif %}>Open — active case</option>
+            <option value="CLOSED"{% if pstatus == "CLOSED" %} selected{% endif %}>Closed — discharged</option>
+            <option value="BLOCKED"{% if pstatus == "BLOCKED" %} selected{% endif %}>Blocked — login disabled</option>
+          </select>
+          <span class="hint">Blocking a patient immediately disables their login.</span>
+        </div>
+        <div class="form-actions end">
+          <button class="btn btn-secondary" type="submit">Set status</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Assign nurse</div>
+      </div>
+      <form method="post" action="/admin/patients/{{ owner.id }}/assign-nurse">
+        {{ csrf_input() }}
+        <div class="field">
+          <label for="assign-nurse">Nurse<span class="req" aria-hidden="true">*</span></label>
+          <select id="assign-nurse" name="nurse_id" required>
+            <option value="">Choose a nurse…</option>
+            {% for n in nurses %}<option value="{{ n.id }}">{{ n.name or "Nurse" }} — {{ n.phone }}</option>{% endfor %}
+          </select>
+          {% if not nurses %}<span class="hint">No approved nurses yet.</span>{% endif %}
+        </div>
+        {{ select("shift", "Shift", ["DAY", "NIGHT", "24_HOURS"], required=true, placeholder='Choose a shift…') }}
+        {{ select("care_role", "Care role", ["NURSING", "CARETAKER", "BABY_CARETAKER"], required=true, placeholder='Choose a role…') }}
+        <div class="form-grid">
+          {{ form_field("price_rupees", "Price per day (₹)", type="number", required=true, placeholder="1000", min="0", inputmode="decimal") }}
+          {{ form_field("duration_days", "Duration (days)", type="number", placeholder="30", min="1") }}
+        </div>
+        <div class="form-actions end">
+          <button class="btn btn-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-user-plus"></use></svg>Assign nurse
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Assign doctor</div>
+      </div>
+      <form method="post" action="/admin/patients/{{ owner.id }}/assign-doctor">
+        {{ csrf_input() }}
+        <div class="field">
+          <label for="assign-doctor">Doctor<span class="req" aria-hidden="true">*</span></label>
+          <select id="assign-doctor" name="doctor_id" required>
+            <option value="">Choose a doctor…</option>
+            {% for d in doctors %}<option value="{{ d.id }}">{{ d.label }}</option>{% endfor %}
+          </select>
+          {% if not doctors %}<span class="hint">No doctors registered yet.</span>{% endif %}
+        </div>
+        <div class="form-actions end">
+          <button class="btn btn-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-stethoscope"></use></svg>Assign doctor
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}

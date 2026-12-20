@@ -12,9 +12,11 @@
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/layout.css">
   <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages/patterns.css">
   {% block head %}{% endblock %}
 </head>
 <body class="app" data-palette-nav='{{ palette_nav | tojson }}'>
+<a class="skip-link" href="#main">Skip to content</a>
 {% include "components/_sprite.html" %}
 {% block shell %}
 <aside class="sidebar" aria-label="Main navigation">
@@ -37,7 +39,7 @@
       {% for item in items %}
       {% set is_active = cur == item.path or (item.path != '/admin' and cur.startswith(item.path)) %}
       <a class="nav-link{% if is_active %} active{% endif %}"
-         href="{{ item.path }}" data-tip="{{ item.label }}"
+         href="{{ item.path }}" data-tip="{{ item.label }}" data-nav-link
          {% if is_active %}aria-current="page"{% endif %}>
         <svg class="icon" aria-hidden="true"><use href="#i-{{ item.icon }}"></use></svg>
         <span class="nav-link-label">{{ item.label }}</span>
@@ -114,7 +116,7 @@
   </div>
   {% endif %}
 
-  <main class="content">
+  <main class="content" id="main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 </div>

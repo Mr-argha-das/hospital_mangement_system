@@ -1,21 +1,55 @@
 {% extends "admin/base.html" %}
+{% from "components/ui.html" import notice with context %}
 {% block title %}Exports — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Exports{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Exports</span>{% endblock %}
+
 {% block content %}
-<h1>Excel exports <span class="muted">(openpyxl)</span></h1>
-<p class="muted" style="max-width:640px">
-  Every export is recorded in AdminAuditLog. Formula-injection guard is active:
-  cells starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>
-  are treated by Excel as literal text. Salary/attendance columns are stored in
-  <b>PAISE</b>.
-</p>
-<div style="display:flex; gap:.8rem; flex-wrap:wrap; margin-top:1rem">
+{% set icon_map = {
+  'nurses': 'users',
+  'attendance': 'calendar-check',
+  'salary': 'banknote',
+  'payments': 'credit-card',
+  'patients': 'bed'
+} %}
+
+<div class="page-header">
+  <div>
+    <h2>Excel exports</h2>
+    <p class="page-desc">Download hospital data as .xlsx workbooks. Every export is recorded in the audit log.</p>
+  </div>
+</div>
+
+<div class="section">
+  {{ notice('Cells starting with =, +, - or @ are written as literal text (formula-injection guard). Salary and attendance amounts are stored in paise.', 'info', title='Before you export') }}
+</div>
+
+<div class="export-grid">
   {% for k in kinds %}
-  <a class="card" style="padding:1rem 1.2rem; text-decoration:none; min-width:200px"
-     href="/admin/export/excel?kind={{ k.key }}">
-    <b style="color:var(--primary)">⬇ {{ k.label }}</b>
-    <div class="muted" style="font-size:.85rem; margin-top:.3rem">{{ k.hint }}</div>
+  <a class="export-card" href="/admin/export/excel?kind={{ k.key }}">
+    <span class="export-icon" aria-hidden="true">
+      <svg class="icon"><use href="#i-{{ icon_map.get(k.key, 'download') }}"></use></svg>
+    </span>
+    <span class="export-name">{{ k.label }}</span>
+    <span class="export-hint">{{ k.hint }}</span>
+    <span class="export-cta">
+      <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Download .xlsx
+    </span>
   </a>
   {% endfor %}
+</div>
+
+<div class="card section mt-5">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Import instead?</div>
+      <div class="card-sub">Bulk-add nurses, patients, doctors and leads from a template.</div>
+    </div>
+    <a class="btn btn-secondary" href="/admin/import">
+      <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Go to data import
+    </a>
+  </div>
+  <p class="muted small mb-0">
+    Exports contain personal health data. Store the downloaded files securely and delete them when no longer needed.
+  </p>
 </div>
 {% endblock %}

@@ -1,34 +1,102 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge with context %}
+{% from "components/data.html" import data_table with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}{{ doctor.name or doctor.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}
-<a href="/admin">Home</a> <span>/</span> <a href="/admin/doctors">Doctors</a> <span>/</span> {{ doctor.name or doctor.phone }}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/doctors">Doctors</a> <span>/</span> <span>{{ doctor.name or doctor.phone }}</span>
 {% endblock %}
-{% block content %}
-<h1>Dr. {{ doctor.name or doctor.phone }}
-  {% if not doctor.is_active %}<span class="badge badge-bad">DEACTIVATED</span>{% endif %}
-</h1>
 
-<div class="card" style="padding:1rem; max-width:560px;">
-  <h2 style="margin-top:0">Edit</h2>
-  <form method="post" action="/admin/doctors/{{ doctor.id }}/update">
-    {{ csrf_input() }}
-    {{ form_field("name", "Name *", value=doctor.name, required=true) }}
-    {{ form_field("specialization", "Specialization", value=profile.specialization if profile else "") }}
-    {{ form_field("qualification", "Qualification", value=profile.qualification if profile else "") }}
-    {{ form_field("experience", "Experience", value=profile.experience if profile else "") }}
-    <button class="btn btn-primary" type="submit">Save</button>
-  </form>
-  <form method="post" action="/admin/doctors/{{ doctor.id }}/toggle" class="inline"
-        style="margin-top:.8rem"
-        data-confirm="{{ 'Deactivate this doctor?' if doctor.is_active else 'Activate?' }}">
-    {{ csrf_input() }}
-    <button class="btn {{ 'btn-danger' if doctor.is_active else '' }}" type="submit">
-      {{ "Deactivate" if doctor.is_active else "Activate" }}
-    </button>
-  </form>
+{% block content %}
+<a class="back-link" href="/admin/doctors">
+  <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>All doctors
+</a>
+
+<div class="page-header">
+  <div class="detail-head">
+    <span class="avatar lg" aria-hidden="true">{{ (doctor.name or doctor.phone)[:2]|upper }}</span>
+    <div class="detail-head-main">
+      <div class="detail-name">Dr. {{ doctor.name or "Unnamed doctor" }}</div>
+      <div class="detail-meta">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>{{ doctor.phone }}</span>
+        {% if profile and profile.specialization %}<span><svg class="icon" aria-hidden="true"><use href="#i-stethoscope"></use></svg>{{ profile.specialization }}</span>{% endif %}
+        {% if profile and profile.created_at %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>Joined {{ profile.created_at.strftime('%d %b %Y') }}</span>{% endif %}
+      </div>
+      <div class="badge-row">
+        {% if doctor.is_active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Deactivated', 'danger') }}{% endif %}
+        {% if profile and profile.qualification %}{{ badge(profile.qualification, 'neutral', no_dot=true) }}{% endif %}
+      </div>
+    </div>
+  </div>
 </div>
 
-<h2>Visits (my-patients)</h2>
-{{ table(["Patient", "Status", "Started"], visit_rows) }}
+<div class="grid grid-side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Doctor details</div>
+          <div class="card-sub">Update the profile shown to patients and staff.</div>
+        </div>
+      </div>
+      <form method="post" action="/admin/doctors/{{ doctor.id }}/update">
+        {{ csrf_input() }}
+        <div class="form-grid">
+          {{ form_field("name", "Full name", value=doctor.name, required=true, placeholder="Doctor name") }}
+          {{ form_field("specialization", "Specialisation", value=profile.specialization if profile else "", placeholder="General Medicine") }}
+          {{ form_field("qualification", "Qualification", value=profile.qualification if profile else "", placeholder="MBBS, MD") }}
+          {{ form_field("experience", "Experience", value=profile.experience if profile else "", placeholder="8 years") }}
+        </div>
+        <div class="form-actions">
+          <span class="hint">Changes are audit-logged against your admin account.</span>
+          <a class="btn btn-ghost" href="/admin/doctors/{{ doctor.id }}">Reset</a>
+          <button class="btn btn-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save changes
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Visits (my-patients)</div>
+          <div class="card-sub">Latest consultations handled by this doctor.</div>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/admin/visits?q={{ doctor.phone }}">All visits</a>
+      </div>
+      {{ data_table(["Patient", "Status", "Started"], visit_rows,
+                    empty_title='No visits yet',
+                    empty_message='Consultations appear here as the doctor starts visiting patients.',
+                    empty_icon='calendar-range') }}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Account status</div></div>
+      <dl class="kv">
+        <dt>Phone</dt><dd>{{ doctor.phone }}</dd>
+        <dt>Email</dt><dd>{{ doctor.email or '—' }}</dd>
+        <dt>Account</dt><dd>{% if doctor.is_active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Deactivated', 'danger') }}{% endif %}</dd>
+        <dt>Specialisation</dt><dd>{{ (profile.specialization if profile else '') or '—' }}</dd>
+        <dt>Qualification</dt><dd>{{ (profile.qualification if profile else '') or '—' }}</dd>
+        <dt>Experience</dt><dd>{{ (profile.experience if profile else '') or '—' }}</dd>
+      </dl>
+      <div class="form-section">
+        <div class="form-section-title">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield-half"></use></svg>Access
+        </div>
+        <form method="post" action="/admin/doctors/{{ doctor.id }}/toggle"
+              data-confirm="{{ 'Deactivate this doctor? They will not be able to log in.' if doctor.is_active else 'Activate this doctor again?' }}">
+          {{ csrf_input() }}
+          <button class="btn {{ 'btn-danger' if doctor.is_active else 'btn-secondary' }} btn-block" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-{{ 'lock' if doctor.is_active else 'key-round' }}"></use></svg>
+            {{ "Deactivate doctor" if doctor.is_active else "Activate doctor" }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

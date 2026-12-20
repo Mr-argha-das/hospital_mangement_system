@@ -398,10 +398,18 @@ a.stat-card:hover {
    Data table
    ========================================================================== */
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+/* Desktop: cap the scroll box so the sticky header has a scrolling parent.
+   Below 760px rows become stacked cards (see patterns.css) and must not clip. */
+@media (min-width: 761px) {
+  .table-wrap {
+    max-height: min(72vh, 820px);
+  }
 }
 .data-table {
   width: 100%;
@@ -623,14 +631,8 @@ input[type="checkbox"].row-check {
   font-size: var(--fs-xs);
   color: var(--ink-500);
 }
-.field input[type="text"],
-.field input[type="password"],
-.field input[type="tel"],
-.field input[type="email"],
-.field input[type="number"],
-.field input[type="date"],
-.field input[type="time"],
-.field input[type="search"],
+/* Any single-line control, whatever its input type (text/date/month/url…). */
+.field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
 .field select,
 .field textarea {
   width: 100%;
@@ -1477,7 +1479,7 @@ fieldset.fieldset legend {
   place-items: center;
   border-radius: var(--radius-sm);
   background: linear-gradient(135deg, var(--brand-600), var(--brand-500));
-  color: #fff;
+  color: var(--on-brand);
   font-weight: var(--fw-semibold);
 }
 .brand-head span {
@@ -1911,3 +1913,102 @@ td.empty {
 .row-status-form .btn {
   flex: none;
 }
+
+/* ==========================================================================
+   Overlay polish — confirm dialogs, panel sizes, mobile behaviour
+   ========================================================================== */
+.modal-panel[data-size="lg"] {
+  max-width: 640px;
+}
+.modal-panel[data-size="sm"] {
+  max-width: 400px;
+}
+.modal-head {
+  padding-bottom: var(--sp-2);
+}
+.modal-title {
+  letter-spacing: -0.01em;
+}
+.modal-actions {
+  padding-top: var(--sp-2);
+}
+.modal-actions .btn {
+  min-width: 88px;
+}
+.confirm-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+}
+.confirm-copy p {
+  margin: 0;
+  color: var(--ink-700);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.confirm-icon.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.confirm-icon.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.confirm-icon .icon {
+  font-size: 18px;
+}
+/* JS-generated confirm dialog shares the same markup */
+.modal.confirm .modal-body {
+  padding-top: var(--sp-2);
+}
+@media (max-width: 560px) {
+  .modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-panel {
+    max-width: none;
+    width: 100%;
+    max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+  }
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+  .modal-actions .btn {
+    width: 100%;
+  }
+}
+
+/* stepper tick icon */
+.step-num .icon {
+  font-size: 10px;
+}
+
+/* Multi-select keeps its own height (native listbox scrolls internally). */
+.field select[multiple] {
+  height: auto;
+  min-height: 96px;
+  padding: 6px;
+}
+.field select[multiple] option {
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+/* ------------------------------------------------ table cell helpers (shared)
+   `.cell-status` is emitted by components/data.html for status-like columns. */
+.cell-status { white-space: nowrap; }
+.cell-status .badge { margin-inline-end: 0; }

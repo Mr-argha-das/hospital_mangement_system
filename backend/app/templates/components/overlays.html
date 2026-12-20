@@ -1,5 +1,8 @@
-{# overlays.html — modal (caller), drawer (caller), confirm_dialog, toast.
-   Focus/Esc behaviour static/js/overlays.js deta hai. #}
+{# =========================================================================
+   overlays.html — modal (caller), drawer (caller), confirm_dialog, toast.
+   Behaviour lives in static/js/components.js (focus, Esc, scrim click).
+   Markup works without JS as a visible section (progressive enhancement).
+   ========================================================================= #}
 
 {% macro modal(id, title='', size='') %}
 <div class="modal" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title">
@@ -32,8 +35,9 @@
 </div>
 {% endmacro %}
 
-{% macro confirm_dialog(id, title, message, action, submit_label='Confirm', method='post') %}
-<div class="modal" id="{{ id }}" role="alertdialog" aria-modal="true" aria-labelledby="{{ id }}-title">
+{# Destructive-action confirmation. tone='danger' shows a red icon block. #}
+{% macro confirm_dialog(id, title, message, action, submit_label='Confirm', method='post', cancel_label='Cancel', tone='danger') %}
+<div class="modal" id="{{ id }}" role="alertdialog" aria-modal="true" aria-labelledby="{{ id }}-title" aria-describedby="{{ id }}-desc">
   <div class="modal-scrim" data-close></div>
   <div class="modal-panel">
     <div class="modal-head">
@@ -44,10 +48,17 @@
     </div>
     <form method="{{ method }}" action="{{ action }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-      <div class="modal-body">{{ message }}</div>
+      <div class="modal-body">
+        <div class="confirm-copy">
+          <span class="confirm-icon {{ tone }}" aria-hidden="true">
+            <svg class="icon"><use href="#i-{{ 'triangle-alert' if tone == 'danger' else 'info' }}"></use></svg>
+          </span>
+          <p id="{{ id }}-desc">{{ message }}</p>
+        </div>
+      </div>
       <div class="modal-actions">
-        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
-        <button class="btn btn-danger" type="submit">{{ submit_label }}</button>
+        <button class="btn btn-secondary" type="button" data-close>{{ cancel_label }}</button>
+        <button class="btn btn-{{ tone }}" type="submit">{{ submit_label }}</button>
       </div>
     </form>
   </div>

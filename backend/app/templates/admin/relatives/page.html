@@ -1,108 +1,186 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination, filter_bar, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, page_header with context %}
+{% from "components/data.html" import filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}Relatives — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Relatives{% endblock %}
-{% block content %}
-<h1>Relatives <span class="muted">({{ total }} access request(s))</span></h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Relatives</span>{% endblock %}
 
-<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
-  <div class="card" style="padding:1rem; flex:1; min-width:280px;">
-    <h2 style="margin-top:0">+ Create Relative User</h2>
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Relatives<span class="page-count">{{ total }} request{{ '' if total == 1 else 's' }}</span></h2>
+    <p class="page-desc">Family accounts linked to patients, and their per-patient data permissions.</p>
+  </div>
+</div>
+
+<div class="grid grid-2 section">
+  {# ---------------- Create relative ---------------- #}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Create relative account</div>
+        <div class="card-sub">They can sign in with an OTP after approval.</div>
+      </div>
+    </div>
     <form method="post" action="/admin/relatives/users/create">
       {{ csrf_input() }}
-      <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-        {{ form_field("phone", "Phone *", type="tel", required=true, placeholder="10-digit") }}
-        {{ form_field("name", "Name *", required=true) }}
+      <div class="form-grid">
+        {{ form_field("phone", "Phone number", type="tel", required=true, placeholder="10-digit phone", inputmode="numeric") }}
+        {{ form_field("name", "Full name", required=true, placeholder="Relative's name") }}
       </div>
-      <button class="btn btn-primary" type="submit">Create</button>
+      <div class="form-actions">
+        <span class="hint">Access to a patient must be approved separately.</span>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-user-plus"></use></svg>Create account
+        </button>
+      </div>
     </form>
   </div>
 
-  <div class="card" style="padding:1rem; flex:2; min-width:340px;">
-    <h2 style="margin-top:0">Relative Users <small class="muted">(max 100)</small></h2>
-    <div class="table-wrap">
+  {# ---------------- Relative users ---------------- #}
+  <div class="card table-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Relative users</div>
+        <div class="card-sub">Latest 100 accounts</div>
+      </div>
+    </div>
+    <div class="table-wrap" data-responsive>
       <table class="data-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Status</th><th>Edit name</th><th></th></tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Status</th>
+            <th scope="col">Rename</th>
+            <th scope="col" class="row-actions">Access</th>
+          </tr>
+        </thead>
         <tbody>
-          {% if users %}
           {% for u in users %}
           <tr>
-            <td>{{ u.name or "—" }}</td>
-            <td>{{ u.phone }}</td>
-            <td>{{ u.status }}</td>
-            <td>
-              <form method="post" action="/admin/relatives/users/{{ u.id }}/update" class="inline">
+            <td data-label="Name">
+              <div class="cell-main">
+                <span class="avatar sm" aria-hidden="true">{{ (u.name or u.phone)[:2]|upper }}</span>
+                <span>{{ u.name or 'Unnamed' }}</span>
+              </div>
+            </td>
+            <td data-label="Phone" class="nowrap">{{ u.phone }}</td>
+            <td data-label="Status">
+              {% if u.status == "Active" %}{{ badge('Active', 'success') }}{% else %}{{ badge('Blocked', 'danger') }}{% endif %}
+            </td>
+            <td data-label="Rename">
+              <form method="post" action="/admin/relatives/users/{{ u.id }}/update" class="act-form">
                 {{ csrf_input() }}
-                <input name="name" value="{{ u.name }}" aria-label="New name" style="width:130px">
-                <button class="btn btn-sm btn-ghost" type="submit">Save</button>
+                <label class="sr-only" for="rel-name-{{ u.id }}">New name for {{ u.phone }}</label>
+                <input class="input-inline" id="rel-name-{{ u.id }}" name="name" value="{{ u.name }}"
+                       placeholder="Name">
+                <button class="btn btn-sm btn-secondary" type="submit">Save</button>
               </form>
             </td>
-            <td>
-              <form method="post" action="/admin/relatives/users/{{ u.id }}/toggle" class="inline"
-                    data-confirm="{{ 'Deactivate this relative?' if u.status == 'Active' else 'Activate?' }}">
-                {{ csrf_input() }}
-                <button class="btn btn-sm {{ 'btn-danger' if u.status == 'Active' else '' }}" type="submit">
-                  {{ "Deactivate" if u.status == "Active" else "Activate" }}
-                </button>
-              </form>
+            <td data-label="Access" class="row-actions">
+              <div class="cell-actions">
+                <form method="post" action="/admin/relatives/users/{{ u.id }}/toggle" class="act-form"
+                      data-confirm="{{ 'Deactivate this relative account?' if u.status == 'Active' else 'Activate this relative account again?' }}">
+                  {{ csrf_input() }}
+                  <button class="btn btn-sm {{ 'btn-danger' if u.status == 'Active' else 'btn-secondary' }}" type="submit">
+                    {{ "Deactivate" if u.status == "Active" else "Activate" }}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td class="empty-cell" colspan="5">
+              <div class="empty">
+                <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users-round"></use></svg></div>
+                <h3>No relative accounts yet</h3>
+                <p>Create one on the left to link a family member to a patient.</p>
+              </div>
             </td>
           </tr>
           {% endfor %}
-          {% else %}
-          <tr><td class="empty" colspan="5">No relative users yet.</td></tr>
-          {% endif %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
 
-<h2>Access Requests</h2>
-{% set fields = [
-  {"name": "status", "label": "Status", "type": "select", "value": status,
-   "options": ["PENDING", "APPROVED"]}
-] %}
-{{ filter_bar("/admin/relatives", fields) }}
-
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr><th>Relative</th><th>Patient</th><th>Status</th><th>Permissions</th><th>Action</th></tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.relative }}</td>
-        <td>{{ r.patient }}</td>
-        <td>{{ r.status }}</td>
-        <td>{{ r.permissions }}</td>
-        <td>
-          <form method="post" action="/admin/relatives/access/{{ r.id }}/approve">
-            {{ csrf_input() }}
-            <fieldset style="border:0; padding:0; margin:0 0 .4rem">
-              <legend class="muted" style="font-size:.75rem">
-                {{ "Approve / update permissions" if r.status == "APPROVED" else "Approve with permissions" }}
-              </legend>
-              {% for perm in permissions %}
-              <label style="display:inline-block; margin-right:.6rem; font-size:.85rem">
-                <input type="checkbox" name="{{ perm }}" value="on"
-                       {% if perm in r.permissions.split(', ') %}checked{% endif %}> {{ perm }}
-              </label>
-              {% endfor %}
-            </fieldset>
-            <button class="btn btn-sm {{ 'btn' if r.status == 'APPROVED' else 'btn-primary' }}" type="submit">
-              {{ "Save permissions" if r.status == "APPROVED" else "Approve" }}
-            </button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="5">No access requests.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+{# ---------------- Access requests ---------------- #}
+<div class="section-head">
+  <div>
+    <div class="section-title">Access requests</div>
+    <div class="section-desc">Approve which patient data each relative can see.</div>
+  </div>
 </div>
-{{ pagination(page, page_size, total, "/admin/relatives") }}
+
+<div class="card filter-card">
+  {{ filter_bar("/admin/relatives", [
+      {"name": "status", "label": "Status", "type": "select", "value": status,
+       "options": [{"value": "PENDING", "label": "Pending"}, {"value": "APPROVED", "label": "Approved"}],
+       "placeholder": "All statuses"}
+  ]) }}
+</div>
+
+<div class="stack">
+  {% for r in rows %}
+  <div class="card">
+    <div class="row-between">
+      <div class="detail-head">
+        <span class="avatar" aria-hidden="true">{{ r.relative[:2]|upper }}</span>
+        <div class="detail-head-main">
+          <div class="semibold">{{ r.relative }}</div>
+          <div class="detail-meta">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-bed"></use></svg>Patient: {{ r.patient }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="badge-row">
+        {% if r.status == "APPROVED" %}{{ badge('Approved', 'success') }}{% else %}{{ badge('Pending approval', 'warning') }}{% endif %}
+      </div>
+    </div>
+
+    <form method="post" action="/admin/relatives/access/{{ r.id }}/approve" class="form-section">
+      {{ csrf_input() }}
+      <div class="form-section-title">
+        <svg class="icon" aria-hidden="true"><use href="#i-key-round"></use></svg>
+        {% if r.status == "APPROVED" %}Update permissions{% else %}Approve with permissions{% endif %}
+      </div>
+      <div class="check-grid">
+        {% for perm in permissions %}
+        <label class="check-item">
+          <input type="checkbox" name="{{ perm }}" value="on"
+                 {% if perm in r.permissions.split(', ') %}checked{% endif %}>
+          <span>{{ perm|replace('_', ' ')|title }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <span class="hint">
+          {% if r.status == "APPROVED" %}Changing permissions takes effect immediately.{% else %}The relative gets read access only after you approve.{% endif %}
+        </span>
+        <button class="btn {{ 'btn-secondary' if r.status == 'APPROVED' else 'btn-primary' }}" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          {{ "Save permissions" if r.status == "APPROVED" else "Approve request" }}
+        </button>
+      </div>
+    </form>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="empty">
+      <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg></div>
+      <h3>No access requests</h3>
+      <p>Requests appear here when a relative asks to see a patient's records.</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if total > page_size %}
+<div class="mt-4">
+  {{ pagination(page, page_size, total, "/admin/relatives", show_info=true) }}
+</div>
+{% endif %}
 {% endblock %}

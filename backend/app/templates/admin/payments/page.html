@@ -1,56 +1,131 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import pagination, filter_bar, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge with context %}
+{% from "components/data.html" import filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}Payments — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Payments{% endblock %}
-{% block content %}
-<h1>Payments <span class="muted">({{ total }})</span></h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Payments</span>{% endblock %}
 
-<div class="card" style="padding:1rem; margin-bottom:1rem; max-width:460px;">
-  <h2 style="margin-top:0">Joining fee setting</h2>
-  <p class="muted">Abhi: <b>₹{{ "%.2f"|format(joining_fee) }}</b> (server-side — the client amount is ignored)</p>
-  <form method="post" action="/admin/payments/joining-fee" class="filter-bar" style="margin:0">
+{% block content %}
+{% set filter_active = (q and q|length) or status or purpose %}
+
+<div class="page-header">
+  <div>
+    <h2>Payments<span class="page-count">{{ total }}</span></h2>
+    <p class="page-desc">Razorpay payment history and the nurse joining-fee setting.</p>
+  </div>
+</div>
+
+{# ---------------- Joining fee ---------------- #}
+<div class="card section">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Joining fee</div>
+      <div class="card-sub">Charged once when a nurse completes registration.</div>
+    </div>
+    <div class="amount">
+      <div class="summary-num">₹{{ "%.2f"|format(joining_fee) }}</div>
+      <div class="xsmall muted">current amount</div>
+    </div>
+  </div>
+  <form method="post" action="/admin/payments/joining-fee" class="filter-bar flush">
     {{ csrf_input() }}
-    {{ form_field("amount_rupees", "New amount (₹)", type="number", required=true, placeholder="50") }}
-    <button class="btn btn-primary" type="submit">Save</button>
+    <div class="field narrow">
+      <label for="amount_rupees">New amount (₹)<span class="req" aria-hidden="true">*</span></label>
+      <input type="number" id="amount_rupees" name="amount_rupees" required min="0" step="0.01"
+             placeholder="50" inputmode="decimal">
+      <span class="hint">The server always uses this stored value — client amounts are ignored.</span>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save fee
+      </button>
+    </div>
   </form>
 </div>
 
-{% set fields = [
-  {"name": "status", "label": "Status", "type": "select", "value": status,
-   "options": ["CREATED", "PAID", "FAILED"]},
-  {"name": "purpose", "label": "Purpose", "type": "select", "value": purpose,
-   "options": ["JOINING", "BILL", "OTHER"]},
-  {"name": "q", "label": "Search", "type": "text", "value": q,
-   "placeholder": "order id / payment id / phone"}
-] %}
-{{ filter_bar("/admin/payments", fields) }}
-
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>When</th><th>User</th><th>Purpose</th><th>Amount ₹</th><th>Status</th>
-        <th>Order id</th><th>Payment id</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.created }}</td>
-        <td>{{ r.user }}</td>
-        <td>{{ r.purpose }}</td>
-        <td><b>{{ "%.2f"|format(r.amount) }}</b></td>
-        <td>{{ r.status }}</td>
-        <td style="font-size:.78rem">{{ r.order_id }}</td>
-        <td style="font-size:.78rem">{{ r.payment_id }}</td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="7">No payments found.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+{# ---------------- Filters ---------------- #}
+<div class="card filter-card">
+  {{ filter_bar("/admin/payments", [
+      {"name": "status", "label": "Status", "type": "select", "value": status,
+       "options": [{"value": "CREATED", "label": "Created"}, {"value": "PAID", "label": "Paid"},
+                   {"value": "FAILED", "label": "Failed"}], "placeholder": "All statuses"},
+      {"name": "purpose", "label": "Purpose", "type": "select", "value": purpose,
+       "options": [{"value": "JOINING", "label": "Joining fee"}, {"value": "BILL", "label": "Bill"},
+                   {"value": "OTHER", "label": "Other"}], "placeholder": "All purposes"},
+      {"name": "q", "label": "Search", "type": "search", "value": q,
+       "placeholder": "Order, payment id or phone"}
+  ]) }}
+  {% if filter_active %}
+  <div class="filter-summary">
+    <span>Filters</span>
+    {% if status %}<a class="chip" href="/admin/payments">{{ status|title }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    {% if purpose %}<a class="chip" href="/admin/payments">{{ purpose|title }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    {% if q %}<a class="chip" href="/admin/payments">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    <a class="clear-all" href="/admin/payments">Clear all</a>
+  </div>
+  {% endif %}
 </div>
-{{ pagination(page, page_size, total, "/admin/payments") }}
+
+{# ---------------- Payments table ---------------- #}
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Payment history</div>
+      <div class="card-sub">{{ total }} transaction{{ '' if total == 1 else 's' }}</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">When</th>
+          <th scope="col">User</th>
+          <th scope="col">Purpose</th>
+          <th scope="col" class="amount">Amount (₹)</th>
+          <th scope="col">Status</th>
+          <th scope="col">Order id</th>
+          <th scope="col">Payment id</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="When" class="nowrap">{{ r.created }}</td>
+          <td data-label="User">{{ r.user }}</td>
+          <td data-label="Purpose">
+            {% if r.purpose == "JOINING" %}{{ badge('Joining fee', 'info', no_dot=true) }}
+            {% elif r.purpose == "BILL" %}{{ badge('Bill', 'neutral', no_dot=true) }}
+            {% else %}{{ badge(r.purpose, 'neutral', no_dot=true) }}{% endif %}
+          </td>
+          <td data-label="Amount (₹)" class="amount"><strong>{{ "%.2f"|format(r.amount) }}</strong></td>
+          <td data-label="Status">
+            {% if r.status == "PAID" %}{{ badge('Paid', 'success') }}
+            {% elif r.status == "FAILED" %}{{ badge('Failed', 'danger') }}
+            {% elif r.status == "CREATED" %}{{ badge('Created', 'warning') }}
+            {% else %}{{ badge(r.status, 'neutral') }}{% endif %}
+          </td>
+          <td data-label="Order id"><span class="mono">{{ r.order_id }}</span></td>
+          <td data-label="Payment id"><span class="mono">{{ r.payment_id }}</span></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="7">
+            <div class="empty">
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-credit-card"></use></svg></div>
+              <h3>No payments found</h3>
+              {% if filter_active %}
+              <p>No transactions match these filters.</p>
+              <a class="btn btn-secondary" href="/admin/payments">Clear filters</a>
+              {% else %}
+              <p>Payments appear here as soon as users pay through Razorpay.</p>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, page_size, total, "/admin/payments", show_info=true) }}
+</div>
 {% endblock %}

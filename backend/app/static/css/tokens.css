@@ -45,7 +45,7 @@
   --ink-900: #16211d;
   --ink-700: #35433e;
   --ink-500: #5b6b65;
-  --ink-400: #869590;
+  --ink-400: #65746f;
 
   /* ---- Lines & surfaces ---------------------------------------------- */
   --line: #e5ece9;
@@ -57,10 +57,10 @@
 
   /* ---- Accents / status ---------------------------------------------- */
   --accent: #f2a65a;
-  --info: #2f6fde;
-  --success: #23815b;
-  --warning: #d98e04;
-  --danger: #d64545;
+  --info: #2a63c6;
+  --success: #1d6f4e;
+  --warning: #9a6207;   /* text-safe amber: >=4.5:1 on --warning-bg */
+  --danger: #c43333;
 
   --success-bg: #e8f5ee;
   --warning-bg: #fdf3e0;
@@ -72,6 +72,9 @@
   /* ---- On-accent / on-danger text ------------------------------------ */
   --on-brand: #ffffff;
   --on-danger: #ffffff;
+  --on-success: #ffffff;
+  --on-warning: #ffffff;
+  --on-info: #ffffff;
 
   /* ---- Sidebar / topbar ---------------------------------------------- */
   --sidebar-bg: #ffffff;
@@ -144,7 +147,7 @@
   --ink-900: #e9efed;
   --ink-700: #c3cfcb;
   --ink-500: #97a5a0;
-  --ink-400: #6f7d78;
+  --ink-400: #84928d;
 
   --line: #26302c;
   --line-strong: #35403b;
@@ -173,6 +176,13 @@
   --danger: #f07575;
   --info: #6b9bf2;
   --accent: #f2a65a;
+
+  /* Light accents need dark ink, not white (AA on filled buttons). */
+  --on-brand: #04231d;
+  --on-danger: #2b0a0a;
+  --on-success: #052b18;
+  --on-warning: #2b1c00;
+  --on-info: #07131f;
 
   --chart-grid: var(--line);
 }

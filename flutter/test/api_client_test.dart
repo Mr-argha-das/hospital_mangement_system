@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/storage/token_storage.dart';
+import 'package:wecare_newapp/routes/nav.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +71,24 @@ void main() {
         expect(e.status, 401);
         //401 always maps to the session-expired UX (fixed text)
         expect(e.message, 'Session expired — please login again');
+      }
+    });
+
+    test('401 ON LOGIN SCREEN -> server detail message (no redirect)',
+        () async {
+      final prev = RouteTracker.current;
+      RouteTracker.current = AppRoutes.login;
+      addTearDown(() => RouteTracker.current = prev);
+      ApiClient.httpClient = MockClient((request) async => http.Response(
+          jsonEncode({'detail': 'Invalid phone or password'}), 401,
+          headers: {'content-type': 'application/json'}));
+      try {
+        await ApiClient.post('/auth/login-password', body: const {});
+        fail('should throw');
+      } on ApiError catch (e) {
+        expect(e.status, 401);
+        // The login screen must show the actual server error detail.
+        expect(e.message, 'Invalid phone or password');
       }
     });
 

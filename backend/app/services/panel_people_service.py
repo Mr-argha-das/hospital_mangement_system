@@ -6,7 +6,7 @@ import re
 from fastapi import HTTPException, Request
 from mongoengine import NotUniqueError, Q
 
-from app.core.security import normalize_phone
+from app.core.security import hash_password, normalize_phone
 from app.models.doctor import DoctorProfile, DoctorVisit
 from app.models.patient import (
     PATIENT_STATUSES,
@@ -44,6 +44,19 @@ def _required(form: dict, field: str) -> str:
     if not value:
         raise HTTPException(status_code=400, detail=f"{field} is required")
     return value
+
+
+def _set_password_if_provided(user: User, form: dict) -> None:
+    """Set a password only when provided; never persist plaintext."""
+    password = str(form.get("password") or "")
+    if not password:
+        return
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400, detail="Password must be at least 8 characters"
+        )
+    user.password_hash = hash_password(password)
+    user.bump_token_version()
 
 
 def _user_or_404(user_id: str, role: str) -> User:
@@ -152,9 +165,9 @@ def create_patient(admin: User, request: Request, form: dict) -> dict:
     if User.objects(phone=phone).first() is not None:
         raise HTTPException(status_code=409, detail="Phone already registered")
     try:
-        user = User(
-            role=Role.PATIENT, phone=phone, name=name, is_active=True,
-        ).save()
+        user = User(role=Role.PATIENT, phone=phone, name=name, is_active=True)
+        _set_password_if_provided(user, form)
+        user.save()
         profile = PatientProfile(
             user=user, name=name,
             age=_float_or_none(form.get("age")),
@@ -178,8 +191,9 @@ def update_patient(admin: User, request: Request, patient_id: str, form: dict) -
     profile.address = str(form.get("address") or "")[:500]
     profile.diagnosis = str(form.get("diagnosis") or "")[:1000]
     profile.updated_at = patient_utcnow()
-    profile.save()
     profile.user.name = name
+    _set_password_if_provided(profile.user, form)
+    profile.save()
     profile.user.save()
     log_audit(request, admin, action="update", module="patients",
               target_id=str(profile.id), summary=f"Patient {profile.user.phone} updated")
@@ -464,7 +478,9 @@ def create_relative_user(admin: User, request: Request, form: dict) -> dict:
     if User.objects(phone=phone).first() is not None:
         raise HTTPException(status_code=409, detail="Phone already registered")
     try:
-        user = User(role=Role.RELATIVE, phone=phone, name=name, is_active=True).save()
+        user = User(role=Role.RELATIVE, phone=phone, name=name, is_active=True)
+        _set_password_if_provided(user, form)
+        user.save()
     except NotUniqueError:
         raise HTTPException(status_code=409, detail="Phone already registered")
     log_audit(request, admin, action="create", module="relatives",
@@ -476,6 +492,7 @@ def update_relative_user(admin: User, request: Request, user_id: str, form: dict
     user = _user_or_404(user_id, Role.RELATIVE)
     name = _required(form, "name")
     user.name = name
+    _set_password_if_provided(user, form)
     user.save()
     log_audit(request, admin, action="update", module="relatives",
               target_id=str(user.id), summary=f"Relative {user.phone} updated")

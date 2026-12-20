@@ -88,7 +88,13 @@ class ApiClient {
 
   static Never _fail(http.Response r) {
     if (r.statusCode == 401) {
-      // fire-and-forget redirect
+      // A login-screen 401 is a bad password/OTP: preserve the server detail
+      // and do not redirect. Replacing the route used to erase the visible
+      // error, making the failed submission appear to do nothing.
+      if (RouteTracker.current == AppRoutes.login) {
+        throw ApiError(_message(r), status: 401);
+      }
+      // fire-and-forget redirect (session expired anywhere else)
       _onUnauthorized();
       throw ApiError('Session expired — please login again', status: 401);
     }

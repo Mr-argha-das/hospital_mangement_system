@@ -43,69 +43,75 @@ class _NotFoundPlaceholder extends StatelessWidget {
 Route<dynamic>? onGenerateRoute(RouteSettings settings) {
   switch (settings.name) {
     case AppRoutes.splash:
-      return _sheet(builder: (_) => const SplashPage());
+      return _sheet(settings, builder: (_) => const SplashPage());
     case AppRoutes.login:
-      return _sheet(builder: (_) => const LoginScreen());
+      return _sheet(settings, builder: (_) => const LoginScreen());
     case AppRoutes.otp:
       final phone = settings.arguments as String? ?? '';
-      return _sheet(builder: (_) => OtpScreen(phone: phone));
+      return _sheet(settings, builder: (_) => OtpScreen(phone: phone));
     case AppRoutes.updatePassword:
-      return _sheet(builder: (_) => const UpdatePasswordScreen());
+      return _sheet(settings, builder: (_) => const UpdatePasswordScreen());
     case AppRoutes.deleteAccount:
-      return _sheet(builder: (_) => const DeleteContentScreen());
+      return _sheet(settings, builder: (_) => const DeleteContentScreen());
     case AppRoutes.account:
-      return _sheet(builder: (_) => const AccountScreen());
+      return _sheet(settings, builder: (_) => const AccountScreen());
     case AppRoutes.biometricLock:
-      return _sheet(builder: (_) => const BiometricLockPage());
+      return _sheet(settings, builder: (_) => const BiometricLockPage());
     case AppRoutes.home:
-      return _sheet(builder: (_) => const RoleHomeScreen());
+      return _sheet(settings, builder: (_) => const RoleHomeScreen());
 
     case AppRoutes.nurseSignup:
-      return _sheet(builder: (_) => const SignupWizardScreen());
+      return _sheet(settings, builder: (_) => const SignupWizardScreen());
     case AppRoutes.nurseConsent:
-      return _sheet(builder: (_) => const ConsentScreen());
+      return _sheet(settings, builder: (_) => const ConsentScreen());
     case AppRoutes.nurseDashboard:
-      return _sheet(builder: (_) => const NurseDashboardScreen());
+      return _sheet(settings, builder: (_) => const NurseDashboardScreen());
     case AppRoutes.nurseVisits:
-      return _sheet(builder: (_) => const VisitsScreen());
+      return _sheet(settings, builder: (_) => const VisitsScreen());
     case AppRoutes.nursePatients:
-      return _sheet(builder: (_) => const PatientsScreen());
+      return _sheet(settings, builder: (_) => const PatientsScreen());
     case AppRoutes.nursePatientDetail:
       final args = settings.arguments as Map<String, dynamic>? ?? {};
       return _sheet(
+        settings,
         builder: (_) => PatientDetailScreen(
           patientId: args['id'] as String? ?? '',
           title: args['name'] as String? ?? 'Patient',
         ),
       );
     case AppRoutes.nurseSalary:
-      return _sheet(builder: (_) => const SalaryScreen());
+      return _sheet(settings, builder: (_) => const SalaryScreen());
     case AppRoutes.nurseFaceEnroll:
-      return _sheet(builder: (_) => const FaceEnrollScreen());
+      return _sheet(settings, builder: (_) => const FaceEnrollScreen());
     case AppRoutes.nurseFaceHistory:
-      return _sheet(builder: (_) => const FaceEnrollScreen()); // history isme hi
+      return _sheet(settings, builder: (_) => const FaceEnrollScreen()); // history isme hi
 
     case AppRoutes.patientHome:
-      return _sheet(builder: (_) => const PatientHomeScreen());
+      return _sheet(settings, builder: (_) => const PatientHomeScreen());
     case AppRoutes.doctorHome:
-      return _sheet(builder: (_) => const DoctorHomeScreen());
+      return _sheet(settings, builder: (_) => const DoctorHomeScreen());
     case AppRoutes.staffHome:
-      return _sheet(builder: (_) => const StaffHomeScreen());
+      return _sheet(settings, builder: (_) => const StaffHomeScreen());
     case AppRoutes.relativeHome:
-      return _sheet(builder: (_) => const RelativeHomeScreen());
+      return _sheet(settings, builder: (_) => const RelativeHomeScreen());
 
     case AppRoutes.sos:
-      return _sheet(builder: (_) => const SosScreen());
+      return _sheet(settings, builder: (_) => const SosScreen());
     case AppRoutes.notifications:
-      return _sheet(builder: (_) => const NotificationsInboxScreen());
+      return _sheet(settings, builder: (_) => const NotificationsInboxScreen());
     case AppRoutes.payment:
-      return _sheet(builder: (_) => const PaymentsScreen());
+      return _sheet(settings, builder: (_) => const PaymentsScreen());
 
     default:
-      return _sheet(builder: (_) => const _NotFoundPlaceholder());
+      return _sheet(settings, builder: (_) => const _NotFoundPlaceholder());
   }
 }
 
-MaterialPageRoute<void> _sheet({required WidgetBuilder builder}) {
-  return MaterialPageRoute(builder: builder);
+/// Pass route settings through so RouteTracker.current can identify the
+/// login route for the 401 guard.
+MaterialPageRoute<void> _sheet(
+  RouteSettings settings, {
+  required WidgetBuilder builder,
+}) {
+  return MaterialPageRoute(builder: builder, settings: settings);
 }

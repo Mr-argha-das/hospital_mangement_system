@@ -93,6 +93,7 @@
           {{ form_field("age", "Age", value=profile.age if profile.age is not none else "", type="number", min="0", max="120", placeholder="Years") }}
           {{ form_field("address", "Address", value=profile.address or "", placeholder="House, area, city") }}
           {{ form_field("diagnosis", "Diagnosis / condition", value=profile.diagnosis or "", placeholder="e.g. Post-operative care") }}
+          {{ form_field("password", "Set / reset login password (optional)", type="password", autocomplete="new-password", extra='minlength="8"', placeholder="Leave blank to keep the current password", hint="At least 8 characters. The password is stored securely as a hash.") }}
         </div>
         <div class="form-actions">
           <span class="hint">Changes are audit-logged with your admin account.</span>

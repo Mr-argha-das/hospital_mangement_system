@@ -1,67 +1,178 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, pagination, filter_bar, form_field, csrf_input with context %}
+{% from "components/ui.html" import page_header, badge, empty_state, tabs with context %}
+{% from "components/data.html" import filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, select, csrf_input with context %}
 {% block title %}{{ title }} — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> {{ title }}{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>{{ title }}</span>{% endblock %}
+
 {% block content %}
-<h1>{{ title }} <span class="muted">({{ total }})</span></h1>
+{# Which nurse views may this admin open? (module-scoped) #}
+{% set allowed = [] %}
+{% for _section, items in menu %}{% for it in items %}{% set _ = allowed.append(it.path) %}{% endfor %}{% endfor %}
+
+{% set descriptions = {
+  'Nurses': 'Every registered nurse — verify documents, block accounts, reset face templates and assign duties.',
+  'Pending Approvals': 'Self-registered nurses waiting for document verification before they can take duties.',
+  'Self Registered (PENDING)': 'Nurses who signed up from the app and are waiting for approval.',
+  'Blocked Nurses': 'Accounts that are blocked — they cannot log in to the app or panel.',
+  'Caretakers': 'Caretakers and baby caretakers available for duty assignment.'
+} %}
+{% set filter_active = (q and q|length) or status %}
+
+<div class="section">
+  <div class="page-header">
+    <div>
+      <h2>{{ title }}<span class="page-count">{{ total }}</span></h2>
+      <p class="page-desc">{{ descriptions.get(title, 'Nurse directory for your hospital.') }}</p>
+    </div>
+    {% if create_path %}
+    <div class="page-actions">
+      <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse">
+        <svg class="icon" aria-hidden="true"><use href="#i-user-plus"></use></svg>{{ create_label }}
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  {# Module-scoped tab strip between the nurse views #}
+  {% set nurse_tabs = [
+      {'path': '/admin/nurses', 'label': 'All nurses'},
+      {'path': '/admin/self-registered', 'label': 'Self registered'},
+      {'path': '/admin/blocked-nurses', 'label': 'Blocked'},
+      {'path': '/admin/caretaker', 'label': 'Caretakers'}
+  ] %}
+  {% set visible_tabs = [] %}
+  {% for t in nurse_tabs %}
+    {% if t.path in allowed %}
+      {% set _ = visible_tabs.append({'label': t.label, 'href': t.path, 'active': path == t.path}) %}
+    {% endif %}
+  {% endfor %}
+  {% if visible_tabs|length > 1 %}
+  {{ tabs(visible_tabs, label='Nurse views') }}
+  {% endif %}
+</div>
 
 {% if create_path %}
-<details class="card" style="margin-bottom:1rem">
-  <summary>{{ create_label }}</summary>
+<details class="panel" id="create-nurse">
+  <summary>
+    <svg class="icon" aria-hidden="true"><use href="#i-user-plus"></use></svg>
+    {{ create_label }}
+    <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+  </summary>
   <form method="post" action="{{ create_path }}">
     {{ csrf_input() }}
-    <div style="display:flex; gap:.8rem; flex-wrap:wrap; align-items:flex-start;">
-      {{ form_field("name", "Name", required=true, placeholder="Full name") }}
-      {{ form_field("phone", "Phone", required=true, placeholder="10-digit phone") }}
-      {{ form_field("password", "Password", type="password", placeholder="min 8 chars (optional)") }}
-      <label class="field"><span>Care role</span>
-        <select name="care_role">
-          {% for r in care_role_options %}
-          <option value="{{ r }}">{{ r.replace('_', ' ').title() }}</option>
-          {% endfor %}
-        </select>
-      </label>
+    <div class="panel-body">
+      <div class="form-grid">
+        {{ form_field("name", "Full name", required=true, placeholder="e.g. Sunita Sharma") }}
+        {{ form_field("phone", "Phone number", type="tel", required=true,
+                      placeholder="10-digit phone", inputmode="numeric",
+                      hint="Used to log in with an OTP.") }}
+        {{ form_field("password", "Password (optional)", type="password",
+                      placeholder="Minimum 8 characters", autocomplete="new-password",
+                      hint="Leave blank to let the staff sign in with a phone OTP.") }}
+        {{ select("care_role", "Care role", care_role_options,
+                  selected=care_role_options[0] if care_role_options else '') }}
+      </div>
     </div>
-    <button class="btn btn-primary" type="submit">{{ create_label }}</button>
-    <small class="muted">Empty password = staff logs in with OTP.</small>
+    <div class="panel-foot">
+      <span class="hint">New staff stay unverified until you approve their documents.</span>
+      <button class="btn btn-ghost" type="button" data-panel-close="create-nurse">Cancel</button>
+      <button class="btn btn-primary" type="submit">{{ create_label }}</button>
+    </div>
   </form>
 </details>
 {% endif %}
 
-{% set fields = [
-  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "phone or name"},
-  {"name": "status", "label": "Status", "type": "select", "value": status,
-   "options": ["PENDING", "APPROVED", "REJECTED"]}
+{% set filter_fields = [
+  {"name": "q", "label": "Search", "type": "search", "value": q or "", "placeholder": "Phone or name"},
+  {"name": "status", "label": "Verification", "type": "select", "value": status or "",
+   "options": [{"value": "PENDING", "label": "Pending"}, {"value": "APPROVED", "label": "Approved"},
+               {"value": "REJECTED", "label": "Rejected"}], "placeholder": "All statuses"}
 ] %}
-{{ filter_bar(path, fields) }}
-
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th scope="col">Name</th><th scope="col">Phone</th>
-        <th scope="col">Verification</th><th scope="col">Police</th>
-        <th scope="col">Account</th><th scope="col">Joined</th><th scope="col"></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.name or "—" }}</td>
-        <td>{{ r.phone }}</td>
-        <td>{{ r.status }}</td>
-        <td>{{ r.police }}</td>
-        <td>{% if r.active %}Active{% else %}Blocked{% endif %}</td>
-        <td>{{ r.created_at.strftime('%Y-%m-%d') if r.created_at else "—" }}</td>
-        <td><a class="btn btn-sm btn-ghost" href="/admin/nurses/{{ r.id }}">View</a></td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="7">No nurses found.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+<div class="card filter-card">
+  {{ filter_bar(path, filter_fields) }}
+  {% if filter_active %}
+  <div class="filter-summary">
+    <span>Filters</span>
+    {% if q %}<a class="chip" href="{{ path }}{% if status %}?status={{ status }}{% endif %}">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    {% if status %}<a class="chip" href="{{ path }}{% if q %}?q={{ q|urlencode }}{% endif %}">{{ status|title }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    <a class="clear-all" href="{{ path }}">Clear all</a>
+  </div>
+  {% endif %}
 </div>
-{{ pagination(page, page_size, total, path) }}
+
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">{{ title }}</div>
+      <div class="card-sub">{{ total }} record{{ '' if total == 1 else 's' }}</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Nurse</th>
+          <th scope="col">Phone</th>
+          <th scope="col">Verification</th>
+          <th scope="col">Police</th>
+          <th scope="col">Account</th>
+          <th scope="col">Joined</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="Nurse">
+            <div class="cell-main">
+              <span class="avatar sm" aria-hidden="true">{{ (r.name or r.phone)[:2]|upper }}</span>
+              <span>
+                <a href="/admin/nurses/{{ r.id }}" class="semibold">{{ r.name or "Unnamed nurse" }}</a>
+              </span>
+            </div>
+          </td>
+          <td data-label="Phone" class="nowrap">{{ r.phone }}</td>
+          <td data-label="Verification">
+            {% if r.status == 'APPROVED' %}{{ badge('Approved', 'success') }}
+            {% elif r.status == 'REJECTED' %}{{ badge('Rejected', 'danger') }}
+            {% elif r.status == 'PENDING' %}{{ badge('Pending', 'warning') }}
+            {% else %}{{ badge(r.status or 'Unknown', 'neutral') }}{% endif %}
+          </td>
+          <td data-label="Police">
+            {% if r.police in ('VERIFIED', 'Verified') %}{{ badge(r.police, 'success') }}
+            {% elif r.police in ('REJECTED', 'Rejected', 'FAILED') %}{{ badge(r.police, 'danger') }}
+            {% elif r.police %}{{ badge(r.police|replace('_', ' ')|title, 'neutral') }}
+            {% else %}<span class="dash">—</span>{% endif %}
+          </td>
+          <td data-label="Account">
+            {% if r.active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Blocked', 'danger') }}{% endif %}
+          </td>
+          <td data-label="Joined" class="nowrap">
+            {% if r.created_at %}{{ r.created_at.strftime('%d %b %Y') }}{% else %}<span class="dash">—</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="6">
+            <div class="empty">
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></div>
+              <h3>No nurses found</h3>
+              {% if filter_active %}
+              <p>No results match these filters — try a different search or clear them.</p>
+              <a class="btn btn-secondary" href="{{ path }}">Clear filters</a>
+              {% else %}
+              <p>Nurses will appear here once they register or you add them.</p>
+              {% if create_path %}
+              <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse">{{ create_label }}</button>
+              {% endif %}
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, page_size, total, path, show_info=true) }}
+</div>
 {% endblock %}

@@ -1,100 +1,188 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import pagination, filter_bar, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, notice with context %}
+{% from "components/data.html" import filter_bar, pagination with context %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
 {% block title %}Billing — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Billing{% endblock %}
-{% block content %}
-<h1>Billing <span class="muted">({{ total }})</span></h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Billing</span>{% endblock %}
 
-<details class="card" style="padding:.8rem 1rem; margin-bottom:1rem;" open>
-  <summary style="cursor:pointer; font-weight:600; color:var(--primary)">+ Generate bill</summary>
-  <form method="post" action="/admin/billing/generate" style="margin-top:.8rem; max-width:760px;">
+{% block content %}
+{% set filter_active = (q and q|length) or status %}
+
+<div class="page-header">
+  <div>
+    <h2>Billing<span class="page-count">{{ total }}</span></h2>
+    <p class="page-desc">Generate patient bills, finalise drafts and record payments.</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill">
+      <svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>Generate bill
+    </button>
+  </div>
+</div>
+
+{# ---------------- Generate bill panel ---------------- #}
+<details class="panel" id="generate-bill">
+  <summary>
+    <svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>
+    Generate a new bill
+    <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+  </summary>
+  <form method="post" action="/admin/billing/generate">
     {{ csrf_input() }}
-    <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-      <label class="field"><span>Patient *</span>
-        <select name="patient_id" required>
-          <option value="">— choose —</option>
-          {% for p in patients %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Mode</span>
-        <select name="mode">
-          <option value="items">Items (manual)</option>
-          <option value="duty">Duty-days (attendance × price)</option>
-        </select>
-      </label>
-      <label class="field"><span>Period from *</span><input type="date" name="period_from" required></label>
-      <label class="field"><span>Period to *</span><input type="date" name="period_to" required></label>
-    </div>
-    <fieldset style="border:1px solid var(--border); border-radius:8px; padding:.6rem">
-      <legend style="font-size:.85rem; color:var(--secondary)">Items (₹ — max 3)</legend>
-      {% for i in [1, 2, 3] %}
-      <div style="display:flex; gap:.5rem; margin-bottom:.4rem">
-        <input name="item{{ i }}_desc" placeholder="Description" aria-label="Item {{ i }} description" style="flex:2">
-        <input name="item{{ i }}_qty" type="number" step="0.5" min="0" placeholder="Qty" aria-label="Item {{ i }} qty" style="width:80px">
-        <input name="item{{ i }}_rate" type="number" step="0.01" min="0" placeholder="Rate ₹" aria-label="Item {{ i }} rate" style="width:110px">
+    <div class="panel-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="bill-patient">Patient<span class="req" aria-hidden="true">*</span></label>
+          <select id="bill-patient" name="patient_id" required>
+            <option value="">Choose a patient…</option>
+            {% for p in patients %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="bill-mode">Billing mode</label>
+          <select id="bill-mode" name="mode">
+            <option value="items">Items (manual line items)</option>
+            <option value="duty">Duty days (attendance × price)</option>
+          </select>
+          <span class="hint">Duty mode computes billable days from attendance automatically.</span>
+        </div>
+        {{ form_field("period_from", "Period from", type="date", required=true) }}
+        {{ form_field("period_to", "Period to", type="date", required=true) }}
       </div>
-      {% endfor %}
-    </fieldset>
-    <div style="display:flex; gap:.6rem; flex-wrap:wrap; margin-top:.6rem">
-      {{ form_field("discount", "Discount ₹", type="number", placeholder="0") }}
-      {{ form_field("tax", "Tax ₹", type="number", placeholder="0") }}
+
+      <div class="form-section">
+        <div class="form-section-title">
+          <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>Line items (₹) — up to 3
+        </div>
+        {% for i in [1, 2, 3] %}
+        <div class="form-grid">
+          <div class="field">
+            <label for="item{{ i }}-desc">Item {{ i }} description</label>
+            <input type="text" id="item{{ i }}-desc" name="item{{ i }}_desc"
+                   placeholder="e.g. Nursing care — 12 hr">
+          </div>
+          {{ form_field("item" ~ i ~ "_qty", "Quantity", type="number", step="0.5", min="0", placeholder="0") }}
+          {{ form_field("item" ~ i ~ "_rate", "Rate (₹)", type="number", step="0.01", min="0", placeholder="0.00") }}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="form-grid">
+        {{ form_field("discount", "Discount (₹)", type="number", step="0.01", min="0", placeholder="0.00") }}
+        {{ form_field("tax", "Tax (₹)", type="number", step="0.01", min="0", placeholder="0.00") }}
+      </div>
     </div>
-    <button class="btn btn-primary" type="submit">Generate (DRAFT)</button>
+    <div class="panel-foot">
+      <span class="hint">Bills are created as DRAFT — finalise them once verified.</span>
+      <button class="btn btn-ghost" type="button" data-panel-close="generate-bill">Cancel</button>
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Generate draft
+      </button>
+    </div>
   </form>
 </details>
 
-{% set fields = [
-  {"name": "status", "label": "Status", "type": "select", "value": status,
-   "options": ["DRAFT", "UNPAID", "PAID"]},
-  {"name": "q", "label": "Search", "type": "text", "value": q, "placeholder": "bill no / patient"}
-] %}
-{{ filter_bar("/admin/billing", fields) }}
-
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr><th>Bill no</th><th>Patient</th><th>Total ₹</th><th>Status</th><th>Created</th><th>Actions</th></tr>
-    </thead>
-    <tbody>
-      {% if rows %}
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.bill_no }}</td>
-        <td>{{ r.patient }}</td>
-        <td><b>{{ "%.2f"|format(r.total) }}</b></td>
-        <td>{{ r.status }}</td>
-        <td>{{ r.created }}</td>
-        <td>
-          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
-            {% if r.status == "DRAFT" %}
-            <form method="post" action="/admin/billing/{{ r.id }}/finalize" class="inline"
-                  data-confirm="Finalize this bill? It cannot be edited afterwards.">
-              {{ csrf_input() }}
-              <button class="btn btn-sm" type="submit">Finalize</button>
-            </form>
-            {% endif %}
-            {% if r.status == "UNPAID" %}
-            <form method="post" action="/admin/billing/{{ r.id }}/mark-paid" class="inline">
-              {{ csrf_input() }}
-              <select name="mode" aria-label="Payment mode">
-                <option value="cash">cash</option>
-                <option value="upi">upi</option>
-                <option value="bank">bank</option>
-              </select>
-              <input name="reference" placeholder="ref" style="width:90px" aria-label="Reference">
-              <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
-            </form>
-            {% endif %}
-            <a class="btn btn-sm btn-ghost" href="/admin/billing/{{ r.id }}/pdf">PDF</a>
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-      {% else %}
-      <tr><td class="empty" colspan="6">No bills found.</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
+{# ---------------- Filters ---------------- #}
+<div class="card filter-card">
+  {{ filter_bar("/admin/billing", [
+      {"name": "status", "label": "Status", "type": "select", "value": status,
+       "options": [{"value": "DRAFT", "label": "Draft"}, {"value": "UNPAID", "label": "Unpaid"},
+                   {"value": "PAID", "label": "Paid"}], "placeholder": "All statuses"},
+      {"name": "q", "label": "Search", "type": "search", "value": q,
+       "placeholder": "Bill number or patient"}
+  ]) }}
+  {% if filter_active %}
+  <div class="filter-summary">
+    <span>Filters</span>
+    {% if status %}<a class="chip" href="/admin/billing{% if q %}?q={{ q|urlencode }}{% endif %}">{{ status|title }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    {% if q %}<a class="chip" href="/admin/billing{% if status %}?status={{ status }}{% endif %}">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    <a class="clear-all" href="/admin/billing">Clear all</a>
+  </div>
+  {% endif %}
 </div>
-{{ pagination(page, page_size, total, "/admin/billing") }}
+
+{# ---------------- Bills table ---------------- #}
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Bills</div>
+      <div class="card-sub">{{ total }} bill{{ '' if total == 1 else 's' }}</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Bill no</th>
+          <th scope="col">Patient</th>
+          <th scope="col" class="amount">Total (₹)</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col" class="row-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="Bill no"><span class="mono">{{ r.bill_no }}</span></td>
+          <td data-label="Patient">{{ r.patient }}</td>
+          <td data-label="Total (₹)" class="amount"><strong>{{ "%.2f"|format(r.total) }}</strong></td>
+          <td data-label="Status">
+            {% if r.status == "PAID" %}{{ badge('Paid', 'success') }}
+            {% elif r.status == "UNPAID" %}{{ badge('Unpaid', 'warning') }}
+            {% elif r.status == "DRAFT" %}{{ badge('Draft', 'neutral') }}
+            {% else %}{{ badge(r.status, 'neutral') }}{% endif %}
+          </td>
+          <td data-label="Created" class="nowrap">{{ r.created }}</td>
+          <td data-label="Actions" class="row-actions">
+            <div class="cell-actions">
+              {% if r.status == "DRAFT" %}
+              <form method="post" action="/admin/billing/{{ r.id }}/finalize" class="act-form"
+                    data-confirm="Finalise this bill? It cannot be edited afterwards.">
+                {{ csrf_input() }}
+                <button class="btn btn-sm btn-secondary" type="submit">Finalise</button>
+              </form>
+              {% endif %}
+              {% if r.status == "UNPAID" %}
+              <form method="post" action="/admin/billing/{{ r.id }}/mark-paid" class="act-form">
+                {{ csrf_input() }}
+                <label class="sr-only" for="mode-{{ r.id }}">Payment mode</label>
+                <select id="mode-{{ r.id }}" name="mode" class="input-inline">
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank">Bank</option>
+                </select>
+                <label class="sr-only" for="ref-{{ r.id }}">Payment reference</label>
+                <input id="ref-{{ r.id }}" name="reference" class="input-inline w-ref" placeholder="Reference">
+                <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
+              </form>
+              {% endif %}
+              <a class="btn btn-sm btn-ghost" href="/admin/billing/{{ r.id }}/pdf">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>PDF
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="empty-cell" colspan="6">
+            <div class="empty">
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg></div>
+              <h3>No bills found</h3>
+              {% if filter_active %}
+              <p>No bills match these filters — try clearing them.</p>
+              <a class="btn btn-secondary" href="/admin/billing">Clear filters</a>
+              {% else %}
+              <p>Generate your first bill to see it listed here.</p>
+              <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill">Generate bill</button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, page_size, total, "/admin/billing", show_info=true) }}
+</div>
 {% endblock %}

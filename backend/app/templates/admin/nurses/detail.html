@@ -1,147 +1,270 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, summary_item, status_badge with context %}
+{% from "components/data.html" import data_table with context %}
+{% from "components/forms.html" import form_field, select, csrf_input with context %}
 {% block title %}{{ user.name or user.phone }} — WeCare Admin{% endblock %}
-{% block breadcrumbs %}
-<a href="/admin">Home</a> <span>/</span> <a href="/admin/nurses">Nurses</a> <span>/</span> {{ user.name or user.phone }}
-{% endblock %}
-{% block content %}
-<h1>{{ user.name or user.phone }}
-  <span class="badge {% if profile.verification_status == 'APPROVED' %}badge-ok{% elif profile.verification_status == 'REJECTED' %}badge-bad{% else %}badge-warn{% endif %}">{{ profile.verification_status }}</span>
-  {% if not user.is_active %}<span class="badge badge-bad">BLOCKED</span>{% endif %}
-</h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <a href="/admin/nurses">Nurses</a> <span>/</span> <span>{{ user.name or user.phone }}</span>{% endblock %}
 
-<div class="stat-grid" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
-  <div class="card" style="padding: 1rem;">
-    <h2 style="margin-top:0">Profile</h2>
-    <p><b>Phone:</b> {{ user.phone }}</p>
-    <p><b>Email:</b> {{ user.email or "—" }}</p>
-    <p><b>Father:</b> {{ user.father_name or "—" }}</p>
-    <p><b>Aadhaar:</b> {{ aadhaar_masked or "—" }}</p>
-    <p><b>Police verification:</b> {{ profile.police_verification_status }}</p>
-    <p><b>Digital signature:</b> {% if profile.digital_signature_verify %}Verified{% else %}Not verified{% endif %}</p>
-    <p><b>Attendance days:</b> {{ attendance_count }}</p>
-    <p><b>Consent:</b> {% if consent_signed %}Signed{% else %}Not signed{% endif %}{% if consent_verified %} (verified){% endif %}</p>
+{% block content %}
+<a class="back-link" href="/admin/nurses">
+  <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>All nurses
+</a>
+
+<div class="page-header">
+  <div class="detail-head">
+    <span class="avatar lg" aria-hidden="true">{{ (user.name or user.phone)[:2]|upper }}</span>
+    <div class="detail-head-main">
+      <div class="detail-name">{{ user.name or "Unnamed nurse" }}</div>
+      <div class="detail-meta">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>{{ user.phone }}</span>
+        {% if user.email %}<span><svg class="icon" aria-hidden="true"><use href="#i-mail"></use></svg>{{ user.email }}</span>{% endif %}
+        {% if profile.created_at %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>Joined {{ profile.created_at.strftime('%d %b %Y') }}</span>{% endif %}
+      </div>
+      <div class="badge-row">
+        {% if profile.verification_status == 'APPROVED' %}{{ badge('Approved', 'success') }}
+        {% elif profile.verification_status == 'REJECTED' %}{{ badge('Rejected', 'danger') }}
+        {% else %}{{ badge('Pending verification', 'warning') }}{% endif %}
+        {% if not user.is_active %}{{ badge('Blocked', 'danger') }}{% else %}{{ badge('Account active', 'neutral') }}{% endif %}
+        {% if profile.nurse_type %}{{ badge(profile.nurse_type|replace('_', ' ')|title, 'info', no_dot=true) }}{% endif %}
+      </div>
+    </div>
   </div>
-  <div class="card" style="padding: 1rem;">
-    <h2 style="margin-top:0">Bank (masked)</h2>
-    {% if bank %}
-    <p><b>Holder:</b> {{ bank.account_holder_name or "—" }}</p>
-    <p><b>Bank:</b> {{ bank.bank_name or "—" }}</p>
-    <p><b>Account:</b> {{ bank.account_number or "—" }}</p>
-    <p><b>IFSC:</b> {{ bank.ifsc_code or "—" }}</p>
-    <p><b>UPI:</b> {{ bank.upi_id or "—" }}</p>
-    {% else %}<p class="muted">No bank details on file.</p>{% endif %}
-  </div>
-  <div class="card" style="padding: 1rem;">
-    <h2 style="margin-top:0">Documents</h2>
-    {% if docs %}
-    <ul class="doc-list">
-      {% for d in docs %}
-      <li>
-        {% set url = "/admin/nurses/" ~ user.id ~ "/doc?field=" ~ d.field ~ (("&idx=" ~ d.idx) if d.idx is not none else "") %}
-        {% set lower = d.value.lower() %}
-        {% if lower.endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) %}
-          <a href="{{ url }}" target="_blank" rel="noopener">{{ d.label }}</a>
-          <img class="doc-thumb" src="{{ url }}" alt="{{ d.label }}" loading="lazy">
-        {% elif lower.endswith(".pdf") %}
-          <a href="{{ url }}" target="_blank" rel="noopener">{{ d.label }} (PDF)</a>
-        {% else %}
-          <a href="{{ url }}">{{ d.label }}</a>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}<p class="muted">No documents uploaded.</p>{% endif %}
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/admin/attendance?nurse_id={{ user.id }}">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg>Attendance
+    </a>
+    {% if profile.verification_status != 'APPROVED' %}
+    <a class="btn btn-primary" href="#nurse-actions">
+      <svg class="icon" aria-hidden="true"><use href="#i-badge-check"></use></svg>Review &amp; approve
+    </a>
+    {% endif %}
   </div>
 </div>
 
-<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
-  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
-    <h2 style="margin-top:0">Actions</h2>
-    <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-      {% if profile.verification_status != "APPROVED" %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/approve" class="inline">
+{# ---------- Quick facts ---------- #}
+<div class="summary-grid section">
+  {{ summary_item('Attendance days', attendance_count, 'success' if attendance_count else 'neutral') }}
+  {{ summary_item('Police verification', profile.police_verification_status|replace('_', ' ')|title,
+                  'success' if profile.police_verification_status in ('VERIFIED', 'Verified') else 'warning') }}
+  {{ summary_item('Digital signature', 'Verified' if profile.digital_signature_verify else 'Not verified',
+                  'success' if profile.digital_signature_verify else 'warning') }}
+  {{ summary_item('Consent', ('Signed' if consent_signed else 'Not signed') ~ (' · verified' if consent_verified else ''),
+                  'success' if consent_verified else ('warning' if consent_signed else 'danger')) }}
+</div>
+
+<div class="grid grid-side">
+  {# ======================= Main column ======================= #}
+  <div class="stack">
+    <div class="card" id="nurse-actions">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Verification &amp; account actions</div>
+          <div class="card-sub">Every action is written to the audit log.</div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        {% if profile.verification_status != "APPROVED" %}
+        <form method="post" action="/admin/nurses/{{ user.id }}/approve" class="field">
+          {{ csrf_input() }}
+          <label for="approve-reason">Approve nurse</label>
+          <input type="text" id="approve-reason" name="reason" placeholder="Optional note for the audit log">
+          <span class="hint">Approving unlocks duty assignment for this nurse.</span>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-user-check"></use></svg>Approve
+            </button>
+          </div>
+        </form>
+        {% endif %}
+
+        {% if profile.verification_status != "REJECTED" %}
+        <form method="post" action="/admin/nurses/{{ user.id }}/reject" class="field"
+              data-confirm="Reject this nurse? They will not be able to take duties.">
+          {{ csrf_input() }}
+          <label for="reject-reason">Reject nurse<span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="reject-reason" name="reason" required minlength="3" placeholder="Reason (required)">
+          <span class="hint">The reason is shared with the nurse.</span>
+          <div class="form-actions">
+            <button class="btn btn-danger" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-user-x"></use></svg>Reject
+            </button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg>Trust checks
+        </div>
+        <div class="action-bar">
+          <form method="post" action="/admin/nurses/{{ user.id }}/verify-police" class="act-form">
+            {{ csrf_input() }}
+            <input type="hidden" name="status" value="VERIFIED">
+            <button class="btn btn-secondary btn-sm" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-badge-check"></use></svg>Mark police verified
+            </button>
+          </form>
+          {% if not profile.digital_signature_verify %}
+          <form method="post" action="/admin/nurses/{{ user.id }}/verify-signature" class="act-form">
+            {{ csrf_input() }}
+            <input type="hidden" name="value" value="true">
+            <button class="btn btn-secondary btn-sm" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-signature"></use></svg>Verify signature
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">
+          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>Account &amp; biometrics
+        </div>
+        <div class="action-bar">
+          {% if user.is_active %}
+          <form method="post" action="/admin/nurses/{{ user.id }}/block" class="act-form"
+                data-confirm="Block this nurse? All their sessions (app and panel) will end immediately.">
+            {{ csrf_input() }}
+            <button class="btn btn-danger btn-sm" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>Block account
+            </button>
+          </form>
+          {% else %}
+          <form method="post" action="/admin/nurses/{{ user.id }}/unblock" class="act-form">
+            {{ csrf_input() }}
+            <button class="btn btn-secondary btn-sm" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-key-round"></use></svg>Unblock account
+            </button>
+          </form>
+          {% endif %}
+          <form method="post" action="/admin/nurses/{{ user.id }}/face-reset" class="act-form"
+                data-confirm="Delete the stored face template? The nurse will have to re-enroll.">
+            {{ csrf_input() }}
+            <button class="btn btn-danger btn-sm" type="submit">
+              <svg class="icon" aria-hidden="true"><use href="#i-scan-line"></use></svg>Reset face template
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Assign a duty</div>
+          <div class="card-sub">Create a new duty for an open patient case.</div>
+        </div>
+      </div>
+      <form method="post" action="/admin/nurses/{{ user.id }}/duty">
         {{ csrf_input() }}
-        <label class="field"><span>Reason (optional)</span><input name="reason" placeholder="approve reason"></label>
-        <button class="btn btn-primary" type="submit">Approve</button>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="duty-patient">Patient<span class="req" aria-hidden="true">*</span></label>
+            <select id="duty-patient" name="patient_id" required>
+              <option value="">Choose a patient…</option>
+              {% for p in patients %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+            {% if not patients %}<span class="hint">No open patient cases — create a patient first.</span>{% endif %}
+          </div>
+          {{ select("shift", "Shift", shifts, required=true, placeholder='Choose a shift…') }}
+          {{ select("care_role", "Care role", care_roles, required=true, placeholder='Choose a role…') }}
+          {{ select("duty_type", "Duty type", duty_types, placeholder='Choose a type…') }}
+          {{ form_field("price_rupees", "Price per day (₹)", type="number", required=true,
+                        placeholder="1000", min="0", step="1", inputmode="decimal") }}
+          {{ form_field("ward", "Ward", placeholder="W1") }}
+          {{ form_field("room_no", "Room", placeholder="101") }}
+          {{ form_field("duration_days", "Duration (days)", type="number", placeholder="30", min="1") }}
+        </div>
+        <div class="form-actions">
+          <span class="hint">Tip: assign a duty from the patient page to see coverage per patient.</span>
+          <button class="btn btn-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Assign duty
+          </button>
+        </div>
       </form>
-      {% endif %}
-      {% if profile.verification_status != "REJECTED" %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/reject" class="inline"
-            data-confirm="Reject this nurse? A reason is required.">
-        {{ csrf_input() }}
-        <label class="field"><span>Reject reason *</span><input name="reason" required minlength="3" placeholder="enter reason"></label>
-        <button class="btn btn-danger" type="submit">Reject</button>
-      </form>
-      {% endif %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/verify-police" class="inline">
-        {{ csrf_input() }}
-        <input type="hidden" name="status" value="VERIFIED">
-        <button class="btn" type="submit">Mark Police Verified</button>
-      </form>
-      {% if not profile.digital_signature_verify %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/verify-signature" class="inline">
-        {{ csrf_input() }}
-        <input type="hidden" name="value" value="true">
-        <button class="btn" type="submit">Verify Signature</button>
-      </form>
-      {% endif %}
-      {% if user.is_active %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/block" class="inline"
-            data-confirm="Block nurse? Sabhi sessions (app + panel) turant kat jayenge.">
-        {{ csrf_input() }}
-        <button class="btn btn-danger" type="submit">Block</button>
-      </form>
-      {% else %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/unblock" class="inline">
-        {{ csrf_input() }}
-        <button class="btn" type="submit">Unblock</button>
-      </form>
-      {% endif %}
-      <form method="post" action="/admin/nurses/{{ user.id }}/face-reset" class="inline"
-            data-confirm="Delete the face template? The nurse will have to re-enroll.">
-        {{ csrf_input() }}
-        <button class="btn btn-danger" type="submit">Reset Face</button>
-      </form>
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Duty history</div>
+          <div class="card-sub">Latest duties for this nurse.</div>
+        </div>
+      </div>
+      {{ data_table(["Patient", "Shift", "Care role", "Price/day (₹)", "Active", "Start"], duty_rows,
+                    empty_title='No duties yet',
+                    empty_message='Assigned duties will appear here with their shift and price.',
+                    empty_icon='calendar-check') }}
     </div>
   </div>
 
-  <div class="card" style="padding:1rem; flex:1; min-width:300px;">
-    <h2 style="margin-top:0">Assign Duty</h2>
-    <form method="post" action="/admin/nurses/{{ user.id }}/duty">
-      {{ csrf_input() }}
-      <label class="field"><span>Patient *</span>
-        <select name="patient_id" required>
-          <option value="">— choose —</option>
-          {% for p in patients %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Shift *</span>
-        <select name="shift" required>
-          {% for s in shifts %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Care role *</span>
-        <select name="care_role" required>
-          {% for c in care_roles %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Duty type</span>
-        <select name="duty_type">
-          {% for d in duty_types %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
-        </select>
-      </label>
-      {{ form_field("price_rupees", "Price per day (₹)", type="number", required=true, placeholder="1000") }}
-      <div style="display:flex; gap:.6rem;">
-        {{ form_field("ward", "Ward", placeholder="W1") }}
-        {{ form_field("room_no", "Room", placeholder="101") }}
-        {{ form_field("duration_days", "Days", type="number", placeholder="30") }}
+  {# ======================= Side column ======================= #}
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Profile</div></div>
+      <dl class="kv">
+        <dt>Phone</dt><dd>{{ user.phone }}</dd>
+        <dt>Email</dt><dd>{{ user.email or '—' }}</dd>
+        <dt>Father / guardian</dt><dd>{{ user.father_name or '—' }}</dd>
+        <dt>Aadhaar</dt><dd class="mono">{{ aadhaar_masked or '—' }}</dd>
+        <dt>Nurse type</dt><dd>{{ (profile.nurse_type or '—')|replace('_', ' ')|title }}</dd>
+        <dt>Verification</dt><dd>{{ status_badge(profile.verification_status) }}</dd>
+        <dt>Police check</dt><dd>{{ status_badge(profile.police_verification_status) }}</dd>
+        <dt>Attendance days</dt><dd>{{ attendance_count }}</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Bank details</div>
+        {{ badge('Masked', 'neutral', no_dot=true) }}
       </div>
-      <button class="btn btn-primary" type="submit">Assign Duty</button>
-    </form>
+      {% if bank %}
+      <dl class="kv">
+        <dt>Holder</dt><dd>{{ bank.account_holder_name or '—' }}</dd>
+        <dt>Bank</dt><dd>{{ bank.bank_name or '—' }}</dd>
+        <dt>Account</dt><dd class="mono">{{ bank.account_number or '—' }}</dd>
+        <dt>IFSC</dt><dd class="mono">{{ bank.ifsc_code or '—' }}</dd>
+        <dt>UPI</dt><dd class="mono">{{ bank.upi_id or '—' }}</dd>
+      </dl>
+      {% else %}
+      <p class="muted small">No bank details on file.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Documents</div>
+        <span class="badge badge-neutral no-dot">{{ docs|length }}</span>
+      </div>
+      {% if docs %}
+      <div class="doc-grid">
+        {% for d in docs %}
+        {% set url = "/admin/nurses/" ~ user.id ~ "/doc?field=" ~ d.field ~ (("&idx=" ~ d.idx) if d.idx is not none else "") %}
+        {% set lower = d.value.lower() %}
+        <a class="doc-card" href="{{ url }}" target="_blank" rel="noopener" title="Open {{ d.label }}">
+          <span class="doc-view">
+            {% if lower.endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) %}
+            <img src="{{ url }}" alt="{{ d.label }}" loading="lazy">
+            {% elif lower.endswith(".pdf") %}
+            <span class="doc-placeholder"><svg class="icon"><use href="#i-file-text"></use></svg></span>
+            {% else %}
+            <span class="doc-placeholder"><svg class="icon"><use href="#i-file-check"></use></svg></span>
+            {% endif %}
+          </span>
+          <span class="doc-body">
+            <svg class="icon" aria-hidden="true"><use href="#i-{{ 'file-text' if lower.endswith('.pdf') else 'file-check' }}"></use></svg>
+            <span>{{ d.label }}</span>
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted small">No documents uploaded yet.</p>
+      {% endif %}
+    </div>
   </div>
 </div>
-
-<h2>Duties</h2>
-{{ table(["Patient", "Shift", "Care role", "Price/day (₹)", "Active", "Start"], duty_rows) }}
 {% endblock %}

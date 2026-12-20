@@ -1,6 +1,6 @@
 {% extends "admin/base.html" %}
-{% from "components/ui.html" import empty_state, badge %}
-{% from "components/cards.html" import card, stat_card %}
+{% from "components/ui.html" import empty_state, badge with context %}
+{% from "components/cards.html" import card, stat_card with context %}
 {% from "components/forms.html" import csrf_input with context %}
 {% block title %}Dashboard — WeCare Admin{% endblock %}
 {% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Dashboard</span>{% endblock %}

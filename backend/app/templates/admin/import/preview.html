@@ -1,76 +1,105 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import csrf_input with context %}
+{% from "components/ui.html" import badge, stepper, summary_item, notice with context %}
+{% from "components/forms.html" import csrf_input with context %}
 {% block title %}Import preview — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span>
-<a href="/admin/import">Data Import</a> <span>/</span> Preview{% endblock %}
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <a href="/admin/import">Data import</a> <span>/</span> <span>Preview</span>{% endblock %}
+
 {% block content %}
+{% set base_url = "/admin/import/preview?id=" ~ batch.id %}
+{% set closed_q = "" if include_closed else "&closed=0" %}
+
 <div class="page-header">
   <div>
-    <h1>Data Import — preview</h1>
-    <p class="muted">File: <b>{{ batch.file_name }}</b>
-      (hash {{ batch.hash12 }}…) · <b>Kuch bhi abhi save nahi hua.</b></p>
+    <h2>Import preview</h2>
+    <p class="page-desc">
+      File: <strong>{{ batch.file_name }}</strong>
+      <span class="mono">(hash {{ batch.hash12 }}…)</span> — nothing has been saved yet.
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/admin/import">Cancel import</a>
   </div>
 </div>
 
-<nav class="tabs" aria-label="Import steps">
-  <span class="tab">1 · Upload ✓</span>
-  <span class="tab">2 · Detect ✓</span>
-  <span class="tab active">3 · Preview</span>
-  <span class="tab">4 · Confirm</span>
-  <span class="tab">5 · Report</span>
-</nav>
+{{ stepper([
+  {'label': 'Upload', 'state': 'done'},
+  {'label': 'Detect', 'state': 'done'},
+  {'label': 'Preview', 'state': 'active'},
+  {'label': 'Confirm'},
+  {'label': 'Report'}
+]) }}
 
-{% for n in notes %}
-<div class="flash flash-info">{{ n }}</div>
-{% endfor %}
+{% if notes %}
+<div class="section">
+  {% for n in notes %}{{ notice(n, 'info') }}{% endfor %}
+</div>
+{% endif %}
 
-{# ---------------- totals ---------------- #}
-<div class="row">
-  <div class="col"><div class="card"><div class="card-head"><div class="card-title">Plan totals</div></div>
-    <div class="row">
-      <div class="col"><span class="badge badge-success">Create {{ totals.create }}</span></div>
-      <div class="col"><span class="badge badge-info">Merge {{ totals.merge }}</span></div>
-      <div class="col"><span class="badge badge-neutral">Skip {{ totals.skip }}</span></div>
-      <div class="col"><span class="badge badge-warning">Warning {{ totals.warning }}</span></div>
-      <div class="col"><span class="badge badge-danger">Error {{ totals.error }}</span></div>
-    </div>
-    <p class="muted">Closed patients switch:
-      {% if include_closed %}
-        <b>ON</b> ({{ closed_count }} closed import honge) —
-        <a href="/admin/import/preview?id={{ batch.id }}&closed=0">band karein</a>
-      {% else %}
-        <b>OFF</b> (closed + dependants skip) —
-        <a href="/admin/import/preview?id={{ batch.id }}&closed=1">on karein</a>
-      {% endif %}
-    </p>
-  </div></div>
+{# ---------------- Plan totals ---------------- #}
+<div class="summary-grid section">
+  {{ summary_item('Create', totals.create, 'success') }}
+  {{ summary_item('Merge', totals.merge, 'info') }}
+  {{ summary_item('Skip', totals.skip, 'neutral') }}
+  {{ summary_item('Warnings', totals.warning, 'warning') }}
+  {{ summary_item('Errors', totals.error, 'danger') }}
 </div>
 
-{# ---------------- detect cards ---------------- #}
-<div class="card">
-  <div class="card-head"><div class="card-title">Detected sheets</div></div>
-  <div class="table-wrap">
+<div class="card section">
+  <div class="row-between">
+    <div>
+      <div class="semibold">Closed patients</div>
+      <p class="muted small mb-0">
+        {% if include_closed %}
+        Included — {{ closed_count }} closed patient record(s) will also be imported.
+        {% else %}
+        Excluded — closed patients and their dependants are skipped.
+        {% endif %}
+      </p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ base_url }}&closed={{ '0' if include_closed else '1' }}">
+      {{ 'Exclude closed patients' if include_closed else 'Include closed patients' }}
+    </a>
+  </div>
+</div>
+
+{# ---------------- Detected sheets ---------------- #}
+<div class="card table-card section">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Detected sheets</div>
+      <div class="card-sub">Sheet names are matched to known models automatically.</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
     <table class="data-table">
-      <thead><tr><th>Sheet</th><th>Rows</th><th>Entity</th><th>Status</th>
-        <th>Missing / unexpected</th><th>Note</th></tr></thead>
+      <thead>
+        <tr>
+          <th scope="col">Sheet</th>
+          <th scope="col" class="amount">Rows</th>
+          <th scope="col">Entity</th>
+          <th scope="col">Status</th>
+          <th scope="col">Missing / unexpected columns</th>
+          <th scope="col">Note</th>
+        </tr>
+      </thead>
       <tbody>
         {% for d in detections %}
         <tr>
-          <td><b>{{ d.name }}</b></td>
-          <td>{{ d.rows }}</td>
-          <td>{{ d.entity or '—' }}</td>
-          <td>
-            {% if d.status == 'matched' %}<span class="badge badge-success">Matched</span>
-            {% elif d.status == 'never' %}<span class="badge badge-neutral">Never import</span>
-            {% elif d.status == 'no_model' %}<span class="badge badge-warning">No model</span>
-            {% else %}<span class="badge badge-neutral">Ignored</span>{% endif %}
+          <td data-label="Sheet"><strong>{{ d.name }}</strong></td>
+          <td data-label="Rows" class="amount">{{ d.rows }}</td>
+          <td data-label="Entity">{{ d.entity or '—' }}</td>
+          <td data-label="Status">
+            {% if d.status == 'matched' %}{{ badge('Matched', 'success') }}
+            {% elif d.status == 'never' %}{{ badge('Never import', 'neutral') }}
+            {% elif d.status == 'no_model' %}{{ badge('No model', 'warning') }}
+            {% else %}{{ badge('Ignored', 'neutral') }}{% endif %}
           </td>
-          <td class="muted">
-            {% if d.missing %}missing: {{ d.missing|join(', ') }}<br>{% endif %}
-            {% if d.unexpected %}unexpected: {{ d.unexpected|join(', ') }}{% endif %}
+          <td data-label="Missing / unexpected" class="small muted">
+            {% if d.missing %}<div>Missing: {{ d.missing|join(', ') }}</div>{% endif %}
+            {% if d.unexpected %}<div>Unexpected: {{ d.unexpected|join(', ') }}</div>{% endif %}
             {% if not d.missing and not d.unexpected %}—{% endif %}
           </td>
-          <td class="muted">{{ d.note or '—' }}</td>
+          <td data-label="Note" class="small muted">{{ d.note or '—' }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -78,142 +107,187 @@
   </div>
 </div>
 
-{# ---------------- row table + sheet picker ---------------- #}
-<div class="row">
-  <div class="col">
-    <div class="card">
-      <div class="card-head">
+{# ---------------- Rows + sheet picker ---------------- #}
+<div class="grid grid-side section">
+  <div class="card table-card">
+    <div class="card-head">
+      <div>
         <div class="card-title">
-          {% if active_sheet %}{{ active_sheet.name }} — rows
-          ({{ active_sheet.total }}){% endif %}
+          {% if active_sheet %}{{ active_sheet.name }} — rows{% else %}Sheet rows{% endif %}
         </div>
-        <div class="muted">
+        <div class="card-sub">
           {% if active_sheet %}
-            create {{ active_sheet.counts.create }} ·
-            merge {{ active_sheet.counts.merge }} ·
-            skip {{ active_sheet.counts.skip }} ·
-            error {{ active_sheet.counts.error }} ·
-            warning {{ active_sheet.counts.warning }}
+          {{ active_sheet.total }} row(s) · create {{ active_sheet.counts.create }} · merge {{ active_sheet.counts.merge }} ·
+          skip {{ active_sheet.counts.skip }} · warning {{ active_sheet.counts.warning }} · error {{ active_sheet.counts.error }}
           {% endif %}
         </div>
       </div>
-      {% if active_sheet and active_sheet.note %}
-      <div class="flash flash-warn">{{ active_sheet.note }}</div>
-      {% endif %}
-      {% if active_sheet %}
-      <p class="muted">
-        Filter:
-        <a href="/admin/import/preview?id={{ batch.id }}&sheet={{ active_sheet.key }}{% if not include_closed %}&closed=0{% endif %}">All</a> ·
-        <a href="/admin/import/preview?id={{ batch.id }}&sheet={{ active_sheet.key }}&filter=create{% if not include_closed %}&closed=0{% endif %}">Create/Merge</a> ·
-        <a href="/admin/import/preview?id={{ batch.id }}&sheet={{ active_sheet.key }}&filter=warning{% if not include_closed %}&closed=0{% endif %}">Warnings</a> ·
-        <a href="/admin/import/preview?id={{ batch.id }}&sheet={{ active_sheet.key }}&filter=error{% if not include_closed %}&closed=0{% endif %}">Errors</a>
-      </p>
-      {% endif %}
-      {% if rows %}
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Row</th><th>Action</th><th>Details</th><th>Data</th></tr></thead>
-          <tbody>
-            {% for r in rows %}
-            <tr>
-              <td>{{ r.row }}</td>
-              <td>
-                {% if r.action == 'create' %}<span class="badge badge-success">Create</span>
-                {% elif r.action == 'merge' %}<span class="badge badge-info">Merge</span>
-                {% elif r.action == 'skip' %}<span class="badge badge-neutral">Skip</span>
-                {% else %}<span class="badge badge-danger">Error</span>{% endif %}
-              </td>
-              <td>
-                {% if r.reason %}{{ r.reason }}{% endif %}
-                {% if r.error %}<b class="badge badge-danger">{{ r.error }}</b>{% endif %}
-                {% for w in r.warnings %}<br><span class="badge badge-warning">{{ w }}</span>{% endfor %}
-              </td>
-              <td class="muted">
-                {% for k, v in r.display %}<b>{{ k }}</b>: {{ v }} · {% endfor %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% if active_sheet.page_count > 1 %}
-      <div class="card-foot">
-        {% for p in range(1, active_sheet.page_count + 1) %}
-          <a class="btn btn-ghost btn-sm{% if p == active_sheet.page %} btn-primary{% endif %}"
-             href="/admin/import/preview?id={{ batch.id }}&sheet={{ active_sheet.key }}&page={{ p }}{% if active_sheet.filter %}&filter={{ active_sheet.filter }}{% endif %}{% if not include_closed %}&closed=0{% endif %}">{{ p }}</a>
-        {% endfor %}
-      </div>
-      {% endif %}
-      {% else %}
-      <div class="empty"><p>Is sheet ke rows nahi dikh rahe.</p></div>
-      {% endif %}
     </div>
+
+    {% if active_sheet and active_sheet.note %}
+    <div class="panel-body pb-0">{{ notice(active_sheet.note, 'warning') }}</div>
+    {% endif %}
+
+    {% if active_sheet %}
+    <div class="panel-body">
+      <div class="filter-chips" role="group" aria-label="Row filter">
+        {% set sheet_q = "&sheet=" ~ active_sheet.key ~ closed_q %}
+        <a class="chip {{ 'chip-active' if not active_sheet.filter }}" href="{{ base_url }}{{ sheet_q }}"{% if not active_sheet.filter %} aria-current="true"{% endif %}>All rows</a>
+        <a class="chip {{ 'chip-active' if active_sheet.filter == 'create' }}" href="{{ base_url }}{{ sheet_q }}&filter=create"{% if active_sheet.filter == 'create' %} aria-current="true"{% endif %}>Create / merge</a>
+        <a class="chip {{ 'chip-active' if active_sheet.filter == 'warning' }}" href="{{ base_url }}{{ sheet_q }}&filter=warning"{% if active_sheet.filter == 'warning' %} aria-current="true"{% endif %}>Warnings</a>
+        <a class="chip {{ 'chip-active' if active_sheet.filter == 'error' }}" href="{{ base_url }}{{ sheet_q }}&filter=error"{% if active_sheet.filter == 'error' %} aria-current="true"{% endif %}>Errors</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if rows %}
+    <div class="table-wrap" data-responsive>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col" class="amount">Row</th>
+            <th scope="col">Action</th>
+            <th scope="col">Details</th>
+            <th scope="col">Data</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td data-label="Row" class="amount">{{ r.row }}</td>
+            <td data-label="Action">
+              {% if r.action == 'create' %}{{ badge('Create', 'success') }}
+              {% elif r.action == 'merge' %}{{ badge('Merge', 'info') }}
+              {% elif r.action == 'skip' %}{{ badge('Skip', 'neutral') }}
+              {% else %}{{ badge('Error', 'danger') }}{% endif %}
+            </td>
+            <td data-label="Details" class="small">
+              {% if r.reason %}<div>{{ r.reason }}</div>{% endif %}
+              {% if r.error %}<div class="badge badge-danger no-dot mt-2">{{ r.error }}</div>{% endif %}
+              {% for w in r.warnings %}<div class="badge badge-warning no-dot mt-2">{{ w }}</div>{% endfor %}
+              {% if not r.reason and not r.error and not r.warnings %}<span class="dash">—</span>{% endif %}
+            </td>
+            <td data-label="Data" class="small muted">
+              {% for k, v in r.display %}<span class="nowrap">{{ k }}: <strong>{{ v }}</strong></span>{% if not loop.last %} · {% endif %}{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if active_sheet.page_count > 1 %}
+    <div class="table-foot">
+      <span class="page-info">Page {{ active_sheet.page }} of {{ active_sheet.page_count }}</span>
+      <nav class="pagination" aria-label="Preview pages">
+        {% for p in range(1, active_sheet.page_count + 1) %}
+        <a class="page-link{% if p == active_sheet.page %} active{% endif %}"
+           href="{{ base_url }}&sheet={{ active_sheet.key }}&page={{ p }}{% if active_sheet.filter %}&filter={{ active_sheet.filter }}{% endif %}{{ closed_q }}"
+           {% if p == active_sheet.page %}aria-current="page"{% endif %}>{{ p }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg></div>
+      <h3>No rows to show</h3>
+      <p>This sheet has no rows for the selected filter.</p>
+    </div>
+    {% endif %}
   </div>
 
-  <div class="col">
-    <div class="card">
-      <div class="card-head"><div class="card-title">Sheet picker (rows dekhne ke liye)</div></div>
-      <ul class="muted">
-        {% for sp in sheet_plans %}
-        <li>
-          <a href="/admin/import/preview?id={{ batch.id }}&sheet={{ sp.key }}{% if not include_closed %}&closed=0{% endif %}">
-            <b>{{ sp.name }}</b></a>
-          — {{ sp.counts.create + sp.counts.merge + sp.counts.skip + sp.counts.error }} planned
-          {% if sp.note %}<span class="badge badge-warning">{{ sp.note }}</span>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
+  {# ---------------- Sheet picker ---------------- #}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Sheets in this workbook</div>
+        <div class="card-sub">Select a sheet to inspect its rows.</div>
+      </div>
     </div>
+    <ul class="sheet-list">
+      {% for sp in sheet_plans %}
+      <li {% if active_sheet and sp.key == active_sheet.key %}class="active"{% endif %}>
+        <a href="{{ base_url }}&sheet={{ sp.key }}{{ closed_q }}">
+          <strong>{{ sp.name }}</strong>
+        </a>
+        <span class="sheet-meta">
+          {{ sp.counts.create + sp.counts.merge + sp.counts.skip + sp.counts.error }} planned
+          {% if sp.note %} · {{ sp.note }}{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
   </div>
 </div>
 
-{# ---------------- step 4: confirm ---------------- #}
+{# ---------------- Confirm ---------------- #}
 <div class="card">
-  <div class="card-head"><div class="card-title">4 · Confirm import</div></div>
+  <div class="card-head">
+    <div>
+      <div class="card-title">4 · Confirm import</div>
+      <div class="card-sub">Nothing is written until you start the import.</div>
+    </div>
+  </div>
   <form method="post" action="/admin/import/{{ batch.id }}/start">
     {{ csrf_input() }}
 
-    <p><b>Include closed patients</b>
-      (switch off par closed patients + unke dependants skip):
-      <input type="hidden" name="include_closed" value="off">
-      <input type="checkbox" name="include_closed" value="on"
-             {% if include_closed %}checked{% endif %}>
-      <span class="badge badge-neutral">ON by default</span>
-    </p>
+    <div class="toggle-row mb-4">
+      <div class="toggle-copy">
+        <div class="toggle-title">Include closed patients</div>
+        <span class="hint">When off, closed patients and their dependants are skipped.</span>
+      </div>
+      <label class="toggle">
+        <input type="hidden" name="include_closed" value="off">
+        <input type="checkbox" name="include_closed" value="on" {% if include_closed %}checked{% endif %}
+               aria-label="Include closed patients">
+        <span class="toggle-track" aria-hidden="true"></span>
+      </label>
+    </div>
 
-    <fieldset>
-      <legend class="muted">Sheets select karein (untick = skip)</legend>
-      {% for d in detections %}
-        {% if d.status == 'matched' %}
-          {% set key = d.name|lower %}
+    <fieldset class="fieldset">
+      <legend>Sheets to import</legend>
+      <div class="check-grid tight">
+        {% for d in detections %}
+          {% if d.status == 'matched' %}
           {% set selectable = (d.group != 'billing') or billing_enabled %}
-          <label>
+          <label class="check-item">
             <input type="checkbox" name="sheets" value="{{ d.name }}"
                    {% if d.default_selected and selectable %}checked{% endif %}
                    {% if not selectable %}disabled{% endif %}>
-            {{ d.name }}
-            {% if d.group == 'billing' and not billing_enabled %}
-              <span class="badge badge-neutral">Skipped: billing/payments module is disabled</span>
-            {% endif %}
-          </label><br>
-        {% endif %}
-      {% endfor %}
+            <span>
+              {{ d.name }}
+              {% if d.group == 'billing' and not billing_enabled %}
+              <span class="badge badge-neutral no-dot">Skipped: billing/payments module is disabled</span>
+              {% endif %}
+            </span>
+          </label>
+          {% endif %}
+        {% endfor %}
+      </div>
     </fieldset>
 
-    <p><label>
-      <input type="checkbox" name="backup_tick" required>
-      <b>I have taken a backup</b> (database ka backup ho chuka hai)
-    </label></p>
-    <p><label>Confirmation: type <b>IMPORT</b>
-      <input type="text" name="confirm_text" placeholder="IMPORT" required
-             autocomplete="off">
-    </label></p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="confirm_text">Type IMPORT to confirm<span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="confirm_text" name="confirm_text" placeholder="IMPORT" required
+               autocomplete="off" spellcheck="false">
+        <span class="hint">This guards against accidental imports.</span>
+      </div>
+      <div class="field align-end">
+        <label class="check-item" for="backup_tick">
+          <input type="checkbox" id="backup_tick" name="backup_tick" required>
+          <span><strong>I have taken a backup</strong> of the database</span>
+        </label>
+        <span class="hint">Imported users sign in with phone + OTP (no password).</span>
+      </div>
+    </div>
 
-    <div class="card-foot">
-      <button class="btn btn-primary btn-lg" type="submit">
-        Start import (abhi tak kuch save nahi hua)
-      </button>
+    <div class="form-actions">
+      <span class="hint">Running an import can take a few minutes — keep this tab open.</span>
       <a class="btn btn-ghost" href="/admin/import">Cancel</a>
+      <button class="btn btn-primary btn-lg" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Start import
+      </button>
     </div>
   </form>
 </div>

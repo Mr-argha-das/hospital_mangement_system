@@ -1,37 +1,98 @@
-{# ui.html — page_header, badge, button, icon_button, avatar, empty_state,
-   skeleton, tabs, timeline, breadcrumbs. Pure presentation, no DB access. #}
+{# =========================================================================
+   ui.html — presentation primitives shared by every admin page:
+   page_header, badge, status_badge, button, icon_button, avatar,
+   empty_state, skeleton, tabs, timeline, breadcrumbs, notice,
+   legend_chips, summary_item, stepper.
 
-{% macro page_header(title, description='', action_url='', action_label='', action_icon='') %}
+   Pure presentation, no DB access, autoescape ON (never pass |safe input).
+   ========================================================================= #}
+
+{# ---------------------------------------------------------------- page header
+   title      : page title (string)
+   description: supporting copy (string)
+   action_url / action_label / action_icon: single primary action
+   count      : optional count pill next to the title
+   actions    : optional raw HTML for several buttons (trusted markup) #}
+{% macro page_header(title, description='', action_url='', action_label='', action_icon='', count=none, actions='', back_href='', back_label='Back') %}
+{% if back_href %}
+<a class="back-link" href="{{ back_href }}">
+  <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>{{ back_label }}
+</a>
+{% endif %}
 <div class="page-header">
   <div>
-    <h2>{{ title }}</h2>
+    <h2>{{ title }}{% if count is not none %}<span class="page-count">{{ count }}</span>{% endif %}</h2>
     {% if description %}<p class="page-desc">{{ description }}</p>{% endif %}
   </div>
-  {% if action_url %}
+  {% if action_url or actions %}
   <div class="page-actions">
+    {{ actions | safe }}
+    {% if action_url %}
     <a class="btn btn-primary" href="{{ action_url }}">
-      {% if action_icon %}
-      <svg class="icon" aria-hidden="true"><use href="#i-{{ action_icon }}"></use></svg>
-      {% endif %}{{ action_label }}
+      {% if action_icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ action_icon }}"></use></svg>{% endif %}
+      {{ action_label }}
     </a>
+    {% endif %}
   </div>
   {% endif %}
 </div>
 {% endmacro %}
 
+{# ---------------------------------------------------------------- badges #}
 {% macro badge(text, tone='neutral', no_dot=false) %}
 <span class="badge badge-{{ tone }}{% if no_dot %} no-dot{% endif %}">{{ text }}</span>
 {% endmacro %}
 
-{% macro button(label, href='', variant='secondary', size='', icon='', type='submit', name='', value='', disabled=false, block=false) %}
+{# Token → tone vocabulary. Kept in one place so every module agrees. #}
+{% macro badge_tone(value) %}
+{%- set v = (value|string)|trim -%}
+{%- set success = ['APPROVED','RESOLVED','PAID','DONE','VERIFIED','ACTIVE','COMPLETED','PRESENT',
+                   'MATCHED','AVAILABLE','Imported','Success','Approved','Resolved','Paid','Done',
+                   'Verified','Active','Completed','Present','Signed','Matched','Available',
+                   'Open','Complete','Yes','On','Stable','Delivered'] -%}
+{%- set warning = ['PENDING','IN_PROGRESS','ACKNOWLEDGED','DRAFT','UNPAID','MAINTENANCE','IN_USE',
+                   'LATE','Warning','Pending','In progress','Draft','Unpaid','Late','Maintenance',
+                   'In use','Stale','Due','On hold','ON_HOLD','Review','Queued','QUEUED','OPEN'] -%}
+{%- set danger = ['REJECTED','BLOCKED','FAILED','ERROR','ABSENT','RETIRED','EXPIRED','OVERDUE',
+                  'Rejected','Blocked','Failed','Error','Absent','Retired','Expired','Overdue',
+                  'Inactive','Critical','Deactivated','No','Off','Rollback'] -%}
+{%- set info = ['MERGED','Merge','Created','Create','Info','INFO','Skipped','SKIP','Skip','Ignored',
+                'Rolled back','ROLLED_BACK','RUNNING','Running'] -%}
+{%- if v in success -%}success
+{%- elif v in warning -%}warning
+{%- elif v in danger -%}danger
+{%- elif v in info -%}info
+{%- else -%}neutral
+{%- endif -%}
+{% endmacro %}
+
+{# Renders a status pill when the value looks like a status token. #}
+{% macro status_badge(value) %}
+{%- set v = (value|string)|trim -%}
+{%- set known = ['APPROVED','RESOLVED','PAID','DONE','VERIFIED','ACTIVE','COMPLETED','PRESENT',
+                 'MATCHED','AVAILABLE','PENDING','IN_PROGRESS','ACKNOWLEDGED','DRAFT','UNPAID',
+                 'MAINTENANCE','IN_USE','LATE','REJECTED','BLOCKED','FAILED','ERROR','ABSENT',
+                 'RETIRED','EXPIRED','OVERDUE','MERGED','SKIPPED','ROLLED_BACK','RUNNING','QUEUED',
+                 'OPEN','CLOSED','Active','Inactive','Completed','Verified','Pending','Blocked',
+                 'Rejected','Failed','Signed','Matched','Available','In use','Maintenance',
+                 'Rolled back','Ignored','Yes','No','Present','Absent','Late'] -%}
+{%- if v in known -%}
+{{ badge(v, badge_tone(v)) }}
+{%- else -%}
+{{ v }}
+{%- endif -%}
+{% endmacro %}
+
+{# ---------------------------------------------------------------- buttons #}
+{% macro button(label, href='', variant='secondary', size='', icon='', type='submit', name='', value='', disabled=false, block=false, attrs='') %}
 {% set classes = 'btn btn-' + variant ~ (' btn-' + size if size else '') ~ (' btn-block' if block else '') %}
 {% if href %}
-<a class="{{ classes }}" href="{{ href }}"{% if disabled %} aria-disabled="true"{% endif %}>
-  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{{ ' ' }}{% endif %}{{ label }}
+<a class="{{ classes }}" href="{{ href }}"{% if disabled %} aria-disabled="true"{% endif %} {{ attrs | safe }}>
+  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{% endif %}{{ label }}
 </a>
 {% else %}
-<button class="{{ classes }}" type="{{ type }}"{% if name %} name="{{ name }}"{% endif %}{% if value %} value="{{ value }}"{% endif %}{% if disabled %} disabled{% endif %}>
-  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{{ ' ' }}{% endif %}{{ label }}
+<button class="{{ classes }}" type="{{ type }}"{% if name %} name="{{ name }}"{% endif %}{% if value %} value="{{ value }}"{% endif %}{% if disabled %} disabled{% endif %} {{ attrs | safe }}>
+  {% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{% endif %}{{ label }}
 </button>
 {% endif %}
 {% endmacro %}
@@ -50,10 +111,11 @@
 {% endmacro %}
 
 {% macro avatar(name='', size='') %}
-{% set initials = ((name or '?')[:2]) %}
-<span class="avatar{% if size %} {{ size }}{% endif %}" aria-hidden="true">{{ initials }}</span>
+{% set initials = ((name or '?')|trim)[:2] %}
+<span class="avatar{% if size %} {{ size }}{% endif %}" aria-hidden="true">{{ initials if initials else '?' }}</span>
 {% endmacro %}
 
+{# ---------------------------------------------------------------- empty state #}
 {% macro empty_state(title, message='', icon='inbox', action_url='', action_label='', compact=false) %}
 <div class="empty{% if compact %} compact{% endif %}">
   <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg></div>
@@ -72,16 +134,20 @@
 <div class="skeleton skeleton-block"></div>
 {% endmacro %}
 
-{# items: [{label, href, active}] #}
-{% macro tabs(items) %}
-<nav class="tabs" aria-label="Tabs">
+{# ---------------------------------------------------------------- tabs
+   items: [{label, href, active, count}] #}
+{% macro tabs(items, label='Sections') %}
+<nav class="tabs" aria-label="{{ label }}">
   {% for t in items %}
-  <a class="tab{% if t.active %} active{% endif %}" href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>
+  <a class="tab{% if t.active %} active{% endif %}" href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>
+    {{ t.label }}{% if t.count is defined and t.count is not none %} (<span class="tab-count">{{ t.count }}</span>){% endif %}
+  </a>
   {% endfor %}
 </nav>
 {% endmacro %}
 
-{# items: [{icon, html, time}] #}
+{# ---------------------------------------------------------------- timeline
+   items: [{icon, html, time}] #}
 {% macro timeline(items) %}
 <ul class="timeline">
   {% for it in items %}
@@ -95,13 +161,63 @@
 </ul>
 {% endmacro %}
 
-{# crumbs: [{label, href}] — last = current #}
+{# ---------------------------------------------------------------- breadcrumbs
+   crumbs: [{label, href}] — last = current #}
 {% macro breadcrumbs(crumbs) %}
 <nav class="crumbs" aria-label="Breadcrumb">
   <a href="/admin">Home</a>
   {% for c in crumbs %}
   <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
   {% if c.href and not loop.last %}<a href="{{ c.href }}">{{ c.label }}</a>{% else %}<span>{{ c.label }}</span>{% endif %}
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- notice / alert #}
+{% macro notice(message, tone='info', title='', icon='') %}
+{% set default_icon = {'info': 'info', 'success': 'circle-check', 'warning': 'triangle-alert', 'danger': 'circle-alert'} %}
+<div class="notice notice-{{ tone }}" role="{{ 'alert' if tone in ('danger', 'warning') else 'status' }}">
+  <svg class="icon" aria-hidden="true"><use href="#i-{{ icon or default_icon.get(tone, 'info') }}"></use></svg>
+  <div class="notice-body">
+    {% if title %}<div class="notice-title">{{ title }}</div>{% endif %}
+    {{ message }}
+  </div>
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- legend chips
+   items: [{label, tone, value}] #}
+{% macro legend_chips(items) %}
+<div class="legend-chips">
+  {% for i in items %}
+  <span class="legend-chip {{ i.tone or 'neutral' }}">
+    <span class="legend-dot" aria-hidden="true"></span>{{ i.label }}{% if i.value is defined and i.value is not none %} {{ i.value }}{% endif %}
+  </span>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- summary tile #}
+{% macro summary_item(label, value, tone='') %}
+<div class="summary-item{% if tone %} {{ tone }}{% endif %}">
+  <span class="summary-label">{{ label }}</span>
+  <span class="summary-num">{{ value }}</span>
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- stepper
+   items: [{label, state: 'done'|'active'|''}] #}
+{% macro stepper(items) %}
+<nav class="stepper" aria-label="Progress">
+  {% for s in items %}
+  {% if not loop.first %}<span class="step-sep" aria-hidden="true"></span>{% endif %}
+  <span class="step {{ s.state or '' }}"{% if s.state == 'active' %} aria-current="step"{% endif %}>
+    <span class="step-num" aria-hidden="true">
+      {%- if s.state == 'done' -%}<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+      {%- else -%}{{ loop.index }}{%- endif -%}
+    </span>
+    {{ s.label }}
+  </span>
   {% endfor %}
 </nav>
 {% endmacro %}

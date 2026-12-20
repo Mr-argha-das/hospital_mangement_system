@@ -1,11 +1,60 @@
-{# data.html — data_table (sticky, sortable, bulk-select, density) + filter_bar.
-   rows: list of list (cell HTML autoescape hota hai — pehle se build karo).
-   columns: optional list of {label, sortable, align} — defaults headers se. #}
+{# =========================================================================
+   data.html — tables, filters, pagination for every admin list page.
+
+   data_table(headers, rows, ...)
+     headers : list of column labels (str)
+     rows    : list of row dicts {cells: [...], actions: [{label,url,method,confirm,status}]}
+               or list of lists (legacy — no actions)
+     cells   : str | {href,label} | number — auto-escaped, status tokens
+               become badges, empty values become a muted dash.
+     Empty tables render a real empty state (not a bare "no records" line).
+   ========================================================================= #}
+{% from "components/ui.html" import status_badge with context %}
+
+{% macro _tone_for_head(header) %}
+{%- set h = (header|string)|lower -%}
+{%- if 'status' in h or 'state' in h or 'result' in h -%}cell-status
+{%- elif '₹' in h or 'amount' in h or 'total' in h or 'price' in h or 'net' in h or 'base' in h or 'advance' in h or 'deduction' in h or 'bonus' in h -%}amount
+{%- elif 'when' in h or 'date' in h or 'created' in h or 'joined' in h or 'started' in h or 'time' in h -%}nowrap
+{%- elif 'ip' in h or 'id' in h or 'order' in h or 'payment' in h or 'hash' in h -%}mono
+{%- elif 'message' in h or 'body' in h or 'summary' in h or 'description' in h or 'address' in h or 'reason' in h or 'note' in h -%}cell-wrap
+{%- endif -%}
+{% endmacro %}
+
+{# Auto-renders a cell: links, badges for status tokens, dashes, clamped text #}
+{% macro cell(value, header='') %}
+{%- if value is mapping -%}
+  <a href="{{ value.href }}"{% if value.href and value.href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ value.label }}</a>
+{%- elif value is none or value == '' -%}
+  <span class="dash">—</span>
+{%- elif value == '—' or value == '-' -%}
+  <span class="dash">—</span>
+{%- elif value is boolean -%}
+  {{ 'Yes' if value else 'No' }}
+{%- else -%}
+  {%- set text = (value|string)|trim -%}
+  {%- set status_words = ['APPROVED','RESOLVED','PAID','DONE','VERIFIED','ACTIVE','COMPLETED','PRESENT',
+      'MATCHED','AVAILABLE','PENDING','IN_PROGRESS','ACKNOWLEDGED','DRAFT','UNPAID','MAINTENANCE',
+      'IN_USE','LATE','REJECTED','BLOCKED','FAILED','ERROR','ABSENT','RETIRED','EXPIRED','MERGED',
+      'SKIPPED','ROLLED_BACK','RUNNING','QUEUED','OPEN','CLOSED','Active','Inactive','Completed',
+      'Verified','Pending','Blocked','Rejected','Failed','Signed','Matched','Available','In use',
+      'Maintenance','Rolled back','Ignored','Yes','No','Present','Absent','Late','Stale'] -%}
+  {%- if text in status_words -%}
+    {{ status_badge(text) }}
+  {%- elif text|length > 60 -%}
+    <span class="cell-clamp" title="{{ text }}">{{ text }}</span>
+  {%- else -%}
+    {{ text }}
+  {%- endif -%}
+{%- endif -%}
+{% endmacro %}
 
 {% macro data_table(headers, rows, row_actions_header='', selectable=false, sortable=false,
-                    col_vis=false, density_toggle=false, empty_message='No records found.',
-                    base_path='', page=1, page_size=25, total=0, row_hrefs=None) %}
-<div class="table-wrap" data-table>
+                    col_vis=false, density_toggle=false, empty_title='Nothing here yet',
+                    empty_message='Records will appear here once they are created.',
+                    empty_icon='inbox', empty_url='', empty_action='',
+                    row_hrefs=None, table_id='', caption='') %}
+<div class="table-wrap" data-table data-responsive{% if table_id %} id="{{ table_id }}"{% endif %}>
   {% if selectable %}
   <div class="bulk-bar" data-bulk-bar>
     <span data-bulk-count>0</span> selected
@@ -15,11 +64,13 @@
   </div>
   {% endif %}
   <table class="data-table">
+    {% if caption %}<caption class="sr-only">{{ caption }}</caption>{% endif %}
     <thead>
       <tr>
         {% if selectable %}<th scope="col" class="col-check"><input type="checkbox" class="row-check" data-bulk-all aria-label="Select all rows"></th>{% endif %}
         {% for h in headers %}
-        <th scope="col"{% if sortable %} class="sortable" data-sort-col="{{ loop.index0 }}" tabindex="0" aria-sort="none"{% endif %}>
+        <th scope="col" class="{% if sortable %}sortable {% endif %}{{ _tone_for_head(h) }}"
+            {% if sortable %}data-sort-col="{{ loop.index0 }}" tabindex="0" aria-sort="none"{% endif %}>
           {{ h }}{% if sortable %}<span class="sort-ind" aria-hidden="true">↕</span>{% endif %}
         </th>
         {% endfor %}
@@ -40,16 +91,34 @@
     </thead>
     <tbody>
       {% if rows %}
-      {% for row in rows %}
-      <tr{% if row_hrefs and row_hrefs[loop.index0] %} data-href="{{ row_hrefs[loop.index0] }}"{% endif %}>
-        {% if selectable %}<td><input type="checkbox" class="row-check" data-bulk-row aria-label="Select row"></td>{% endif %}
-        {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
-        {% if row_actions_header %}<td class="row-actions"></td>{% endif %}
-        {% if col_vis %}<td class="row-actions"></td>{% endif %}
-      </tr>
-      {% endfor %}
+        {% for row in rows %}
+        {% set data = row if row is mapping else {'cells': row, 'actions': []} %}
+        <tr{% if row_hrefs and row_hrefs[loop.index0] %} data-href="{{ row_hrefs[loop.index0] }}"{% endif %}>
+          {% if selectable %}<td data-label=""><input type="checkbox" class="row-check" data-bulk-row aria-label="Select row"></td>{% endif %}
+          {% for c in data.cells %}
+          <td data-label="{{ headers[loop.index0] if headers|length > loop.index0 else '' }}" class="{{ _tone_for_head(headers[loop.index0] if headers|length > loop.index0 else '') }}">
+            {{ cell(c, headers[loop.index0] if headers|length > loop.index0 else '') }}
+          </td>
+          {% endfor %}
+          {% if row_actions_header %}
+          <td data-label="{{ row_actions_header }}" class="row-actions cell-actions">
+            <div class="cell-actions">{{ _actions(data.actions) }}</div>
+          </td>
+          {% endif %}
+          {% if col_vis %}<td data-label=""></td>{% endif %}
+        </tr>
+        {% endfor %}
       {% else %}
-      <tr><td class="empty" colspan="{{ headers | length + (1 if selectable else 0) + (1 if row_actions_header else 0) + (1 if col_vis else 0) }}">{{ empty_message }}</td></tr>
+      <tr>
+        <td class="empty-cell" colspan="{{ headers|length + (1 if selectable else 0) + (1 if row_actions_header else 0) + (1 if col_vis else 0) }}">
+          <div class="empty">
+            <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-{{ empty_icon }}"></use></svg></div>
+            <h3>{{ empty_title }}</h3>
+            {% if empty_message %}<p>{{ empty_message }}</p>{% endif %}
+            {% if empty_url %}<a class="btn btn-primary" href="{{ empty_url }}">{{ empty_action or 'Get started' }}</a>{% endif %}
+          </div>
+        </td>
+      </tr>
       {% endif %}
     </tbody>
   </table>
@@ -63,29 +132,118 @@
 </div>
 {% endmacro %}
 
-{# filter_bar — GET form. fields: [{label, name, type, options, value, placeholder}]
-   active_chips: [{label, url}] + clear_url (Clear all). #}
-{% macro filter_bar(action, fields, active_chips=None, clear_url='') %}
+{# ---------------------------------------------------------------- row actions
+   actions: [{label, url, method='GET', confirm='', status='', tone=''}] #}
+{% macro _actions(actions) %}
+{% for a in actions %}
+  {% if (a.method|default('GET'))|upper == 'POST' %}
+  <form method="post" action="{{ a.url }}" class="act-form"{% if a.confirm %} data-confirm="{{ a.confirm }}"{% endif %}>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% if a.status %}<input type="hidden" name="status" value="{{ a.status }}">{% endif %}
+    <button class="btn btn-sm btn-{{ a.tone or ('danger' if a.label in ('Delete','Reject','Block','Rollback','Reset face','Reset Face','Deactivate') else 'secondary') }}" type="submit">{{ a.label }}</button>
+  </form>
+  {% else %}
+  <a class="btn btn-sm btn-{{ a.tone or 'secondary' }}" href="{{ a.url }}">{{ a.label }}</a>
+  {% endif %}
+{% endfor %}
+{% endmacro %}
+
+{# ---------------------------------------------------------------- pagination
+   Preserves every current query param (filters stay applied when paging). #}
+{% macro page_url(target, base_path='', page_size=25) %}
+{%- if request is defined and request -%}
+{{ request.url.include_query_params(page=target, page_size=page_size) }}
+{%- else -%}
+{{ base_path }}?page={{ target }}&page_size={{ page_size }}
+{%- endif -%}
+{% endmacro %}
+
+{% macro pagination(page, page_size, total, base_path='', show_info=true) %}
+{% set pages = ((total - 1) // page_size) + 1 if total > 0 else 1 %}
+{% if pages > 1 or show_info %}
+<div class="table-foot">
+  {% if show_info %}
+  <span class="page-info">
+    {% if total %}
+    Showing <strong>{{ ((page - 1) * page_size) + 1 }}–{{ [page * page_size, total]|min }}</strong> of <strong>{{ total }}</strong>
+    {% else %}
+    No records
+    {% endif %}
+  </span>
+  {% endif %}
+  {% if pages > 1 %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if page > 1 %}
+    <a class="page-link" href="{{ page_url(page - 1, base_path, page_size) }}" rel="prev" aria-label="Previous page">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+    </a>
+    {% else %}
+    <span class="page-link disabled" aria-hidden="true"><svg class="icon"><use href="#i-chevron-left"></use></svg></span>
+    {% endif %}
+
+    {% set window = 1 %}
+    {% for p in range(1, pages + 1) %}
+      {% if p == 1 or p == pages or (p >= page - window and p <= page + window) %}
+        {% if p == page %}
+        <span class="page-link active" aria-current="page">{{ p }}</span>
+        {% else %}
+        <a class="page-link" href="{{ page_url(p, base_path, page_size) }}" aria-label="Page {{ p }}">{{ p }}</a>
+        {% endif %}
+      {% elif p == page - window - 1 or p == page + window + 1 %}
+        <span class="page-link disabled" aria-hidden="true">…</span>
+      {% endif %}
+    {% endfor %}
+
+    {% if page < pages %}
+    <a class="page-link" href="{{ page_url(page + 1, base_path, page_size) }}" rel="next" aria-label="Next page">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </a>
+    {% else %}
+    <span class="page-link disabled" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+    {% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# ---------------------------------------------------------------- filter bar
+   fields: [{label, name, type, options, value, placeholder}]  (options may be
+   plain strings or {value,label})
+   active_chips: [{label, url}] + clear_url — rendered as removable chips. #}
+{% macro filter_bar(action, fields, active_chips=None, clear_url='', submit_label='Apply', hidden=None) %}
 <form class="filter-bar" method="get" action="{{ action }}">
+  {% if hidden %}{% for k, v in hidden.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}{% endif %}
   {% for f in fields %}
-  <label class="field{% if f.type == 'search' or f.name == 'q' %} search-field{% endif %}">
+  {% set is_search = f.type == 'search' or f.name == 'q' %}
+  <label class="field{% if is_search %} search-field{% endif %}">
     <span>{{ f.label }}</span>
+    {% if is_search %}
+    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+    {% endif %}
     {% if f.type == 'select' %}
     <select name="{{ f.name }}">
       <option value="">{{ f.placeholder or 'All' }}</option>
       {% for opt in f.options %}
-      <option value="{{ opt }}" {% if f.value == opt %}selected{% endif %}>{{ opt }}</option>
+        {% if opt is mapping %}
+        <option value="{{ opt.value }}" {% if f.value|string == opt.value|string %}selected{% endif %}>{{ opt.label }}</option>
+        {% else %}
+        <option value="{{ opt }}" {% if f.value|string == opt|string %}selected{% endif %}>{{ opt }}</option>
+        {% endif %}
       {% endfor %}
     </select>
     {% else %}
-    <input type="{{ f.type or 'text' }}" name="{{ f.name }}" value="{{ f.value or '' }}" placeholder="{{ f.placeholder or '' }}">
+    <input type="{{ f.type or 'text' }}" name="{{ f.name }}" value="{{ f.value or '' }}"
+           placeholder="{{ f.placeholder or '' }}" autocomplete="off">
     {% endif %}
   </label>
   {% endfor %}
-  <button class="btn btn-secondary" type="submit">
-    <svg class="icon" aria-hidden="true"><use href="#i-filter"></use></svg> Filter
-  </button>
-  <a class="btn btn-ghost" href="{{ action }}">Reset</a>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit">
+      <svg class="icon" aria-hidden="true"><use href="#i-filter"></use></svg> {{ submit_label }}
+    </button>
+    <a class="btn btn-ghost" href="{{ action }}">Reset</a>
+  </div>
 </form>
 {% if active_chips %}
 <div class="filter-chips">

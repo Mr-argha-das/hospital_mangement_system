@@ -113,6 +113,28 @@ th,
   border: 0;
 }
 
+/* ---- Skip link (keyboard users) --------------------------------------- */
+.skip-link {
+  position: absolute;
+  left: var(--sp-4);
+  top: -60px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-600);
+  color: var(--on-brand);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--shadow-md);
+  transition: top var(--dur) var(--ease);
+}
+.skip-link:focus {
+  top: var(--sp-4);
+  text-decoration: none;
+  outline: 2px solid var(--ink-900);
+  outline-offset: 2px;
+}
+
 .muted {
   color: var(--ink-500);
 }

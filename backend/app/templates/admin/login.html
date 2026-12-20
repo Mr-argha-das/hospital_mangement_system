@@ -1,21 +1,87 @@
 {% extends "admin/base.html" %}
-{% block title %}Login — WeCare Admin{% endblock %}
+{% from "components/forms.html" import form_field, csrf_input with context %}
+{% block title %}Sign in — WeCare Admin{% endblock %}
 {% block shell %}
-<div class="login-wrap">
-  <form class="card login-card" method="post" action="/admin/login">
-    <h1>WeCare <span>HMS</span></h1>
-    <p class="muted">Admin Panel</p>
-    {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
-    <label class="field">
-      <span>Phone *</span>
-      <input type="tel" name="phone" required autocomplete="username" placeholder="9000000001">
-    </label>
-    <label class="field">
-      <span>Password *</span>
-      <input type="password" name="password" required autocomplete="current-password">
-    </label>
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-  </form>
+<div class="login-split">
+  {# ---------- Brand / pitch panel (hidden on small screens) ---------- #}
+  <section class="login-brand" aria-hidden="true">
+    <div class="login-brand-head">
+      <span class="brand-mark">W</span>
+      <span class="login-brand-name">WeCare <small>Hospital management system</small></span>
+    </div>
+
+    <div>
+      <p class="login-pitch">Care operations, one calm dashboard.</p>
+      <p class="login-pitch-sub">Nurses, patients, duties, attendance and billing — verified and audited.</p>
+      <ul class="login-features">
+        <li>
+          <svg class="icon"><use href="#i-shield-check"></use></svg>
+          <span>Module-scoped admin access with a full audit trail</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="#i-user-check"></use></svg>
+          <span>Nurse verification, police checks and consent tracking</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="#i-calendar-check"></use></svg>
+          <span>Face + GPS attendance and live duty coverage</span>
+        </li>
+      </ul>
+    </div>
+
+    <p class="login-brand-foot">Need access? Ask your hospital super admin to create an account.</p>
+  </section>
+
+  {# ---------- Sign-in form ---------- #}
+  <section class="login-form-side">
+    <div class="login-card">
+      <div class="login-head">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <div class="login-head-copy">
+          <h1>Sign in</h1>
+          <p>WeCare HMS admin panel</p>
+        </div>
+      </div>
+
+      {% if error %}
+      <div class="notice notice-danger" role="alert">
+        <svg class="icon" aria-hidden="true"><use href="#i-circle-alert"></use></svg>
+        <div class="notice-body">
+          <div class="notice-title">Sign in failed</div>
+          {{ error }}
+        </div>
+      </div>
+      {% endif %}
+
+      <form method="post" action="/admin/login" novalidate>
+        {{ csrf_input() }}
+        {{ form_field("phone", "Phone number", type="tel", required=true,
+                      placeholder="9000000001", autocomplete="username",
+                      inputmode="numeric", hint="The 10-digit number linked to your admin account.") }}
+
+        <div class="field">
+          <label for="password">Password<span class="req" aria-hidden="true">*</span></label>
+          <div class="pw-wrap">
+            <input type="password" id="password" name="password" required
+                   autocomplete="current-password" placeholder="Enter your password"
+                   aria-required="true">
+            <button class="icon-btn pw-eye" type="button" data-pw-toggle="password"
+                    aria-label="Show password" title="Show password">
+              <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="login-actions">
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Sign in</button>
+        </div>
+      </form>
+
+      <p class="login-foot">
+        Protected admin area. Every action is logged.<br>
+        Forgot your password? Contact your super admin.
+      </p>
+    </div>
+  </section>
 </div>
 {% endblock %}

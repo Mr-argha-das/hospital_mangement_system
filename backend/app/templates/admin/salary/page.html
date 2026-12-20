@@ -1,87 +1,172 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import table, form_field, csrf_input with context %}
+{% from "components/ui.html" import badge, summary_item, notice with context %}
+{% from "components/forms.html" import csrf_input with context %}
 {% block title %}Salary — WeCare Admin{% endblock %}
-{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> Salary{% endblock %}
-{% block content %}
-<h1>Salary — {{ month }}</h1>
+{% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <span>Salary</span>{% endblock %}
 
-<div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start;">
-  <div class="card" style="padding:1rem;">
-    <h2 style="margin-top:0">Generate month</h2>
-    <form method="post" action="/admin/salary/generate-month" class="filter-bar" style="margin:0">
+{% block content %}
+{% set total_net = rows|sum(attribute='net') if rows else 0 %}
+{% set paid_rows = rows|selectattr('status', 'equalto', 'PAID')|list if rows else [] %}
+{% set pending_rows = rows|selectattr('status', 'equalto', 'PENDING')|list if rows else [] %}
+
+<div class="page-header">
+  <div>
+    <h2>Salary · {{ month }}<span class="page-count">{{ rows|length }}</span></h2>
+    <p class="page-desc">Monthly nurse payroll — attendance-driven base pay, advances, deductions and bonuses.</p>
+  </div>
+</div>
+
+{# ---------------- Month generator ---------------- #}
+<div class="grid grid-2 section">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Generate month</div>
+        <div class="card-sub">Safe to run again — existing rows are not duplicated.</div>
+      </div>
+    </div>
+    <form method="post" action="/admin/salary/generate-month" class="filter-bar flush">
       {{ csrf_input() }}
-      <label class="field"><span>Month</span><input type="month" name="month" value="{{ month }}"></label>
-      <button class="btn btn-primary" type="submit">Generate (idempotent)</button>
+      <div class="field">
+        <label for="salary-month">Month</label>
+        <input type="month" id="salary-month" name="month" value="{{ month }}">
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>Generate
+        </button>
+      </div>
     </form>
   </div>
-  <p class="muted" style="max-width:420px">
-    Formula: <code>net = present_days × rate − advance − deductions + bonus</code>
-    (all values in PAISE; UI shows ₹). Deductions and bonuses are adjusted here.
-  </p>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">How net pay is calculated</div>
+        <div class="card-sub">All amounts are stored in paise; the UI shows ₹.</div>
+      </div>
+    </div>
+    <div class="notice notice-info">
+      <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+      <div class="notice-body">
+        <code>net = present_days × rate − advance − deductions + bonus</code>
+        <div class="xsmall muted mt-2">Adjust deductions and bonuses per nurse below, then mark the salary as paid.</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 {% if rows %}
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Nurse</th><th>Base ₹</th><th>Advance ₹</th><th>Deductions ₹</th>
-        <th>Bonus ₹</th><th>Net ₹</th><th>Status</th><th>Paid via</th><th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in rows %}
-      <tr>
-        <td><a href="/admin/salary/payslip?nurse_id={{ r.nurse_id }}&month={{ month }}"
-               title="Payslip PDF">{{ r.nurse }}</a></td>
-        <td>{{ "%.2f"|format(r.base) }}</td>
-        <td>{{ "%.2f"|format(r.advance) }}</td>
-        <td>{{ "%.2f"|format(r.deductions) }}</td>
-        <td>{{ "%.2f"|format(r.bonus) }}</td>
-        <td><b>{{ "%.2f"|format(r.net) }}</b></td>
-        <td>{{ r.status }}</td>
-        <td>{{ r.mode }}{% if r.reference != "—" %} ({{ r.reference }}){% endif %}</td>
-        <td>
-          <div style="display:flex; gap:.4rem; flex-wrap:wrap">
-            <form method="post" action="/admin/salary/{{ r.id }}/adjust" class="inline">
-              {{ csrf_input() }}
-              <input name="deductions" type="number" step="0.01" min="0"
-                     value="{{ r.deductions }}" aria-label="Deductions ₹" style="width:80px">
-              <input name="bonus" type="number" step="0.01" min="0"
-                     value="{{ r.bonus }}" aria-label="Bonus ₹" style="width:80px">
-              <button class="btn btn-sm btn-ghost" type="submit">Adjust</button>
-            </form>
-            {% if r.advance_pending %}
-            <form method="post" action="/admin/salary/{{ r.id }}/approve-advance" class="inline">
-              {{ csrf_input() }}
-              <button class="btn btn-sm" type="submit">Approve advance</button>
-            </form>
-            <form method="post" action="/admin/salary/{{ r.id }}/reject-advance" class="inline"
-                  data-confirm="Reject this advance?">
-              {{ csrf_input() }}
-              <button class="btn btn-sm btn-danger" type="submit">Reject</button>
-            </form>
-            {% endif %}
-            {% if r.status != "PAID" %}
-            <form method="post" action="/admin/salary/{{ r.id }}/pay" class="inline">
-              {{ csrf_input() }}
-              <select name="mode" aria-label="Payment mode">
-                <option value="CASH">CASH</option>
-                <option value="UPI">UPI</option>
-                <option value="BANK">BANK</option>
-              </select>
-              <input name="reference" placeholder="ref (optional)" style="width:90px">
-              <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
-            </form>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="summary-grid section">
+  {{ summary_item('Nurses', rows|length, 'neutral') }}
+  {{ summary_item('Total net (₹)', "%.2f"|format(total_net), 'info') }}
+  {{ summary_item('Paid', paid_rows|length, 'success') }}
+  {{ summary_item('Pending', pending_rows|length, 'warning') }}
+</div>
+
+<div class="card table-card">
+  <div class="card-head">
+    <div>
+      <div class="card-title">Payroll — {{ month }}</div>
+      <div class="card-sub">Click a nurse name to download the payslip PDF.</div>
+    </div>
+  </div>
+  <div class="table-wrap" data-responsive>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Nurse</th>
+          <th scope="col" class="amount">Base (₹)</th>
+          <th scope="col" class="amount">Advance (₹)</th>
+          <th scope="col" class="amount">Deductions (₹)</th>
+          <th scope="col" class="amount">Bonus (₹)</th>
+          <th scope="col" class="amount">Net (₹)</th>
+          <th scope="col">Status</th>
+          <th scope="col">Paid via</th>
+          <th scope="col" class="row-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="Nurse">
+            <a href="/admin/salary/payslip?nurse_id={{ r.nurse_id }}&month={{ month }}" title="Download payslip PDF">{{ r.nurse }}</a>
+          </td>
+          <td data-label="Base (₹)" class="amount">{{ "%.2f"|format(r.base) }}</td>
+          <td data-label="Advance (₹)" class="amount">{{ "%.2f"|format(r.advance) }}</td>
+          <td data-label="Deductions (₹)" class="amount">{{ "%.2f"|format(r.deductions) }}</td>
+          <td data-label="Bonus (₹)" class="amount">{{ "%.2f"|format(r.bonus) }}</td>
+          <td data-label="Net (₹)" class="amount"><strong>{{ "%.2f"|format(r.net) }}</strong></td>
+          <td data-label="Status">
+            {% if r.status == "PAID" %}{{ badge('Paid', 'success') }}
+            {% elif r.status == "PENDING" %}{{ badge('Pending', 'warning') }}
+            {% else %}{{ badge(r.status, 'neutral') }}{% endif %}
+            {% if r.advance_pending %}<span class="badge badge-info no-dot">Advance requested</span>{% endif %}
+          </td>
+          <td data-label="Paid via" class="nowrap">
+            {{ r.mode }}{% if r.reference != "—" %} <span class="mono">({{ r.reference }})</span>{% endif %}
+          </td>
+          <td data-label="Actions" class="row-actions">
+            <div class="cell-actions">
+              <form method="post" action="/admin/salary/{{ r.id }}/adjust" class="act-form">
+                {{ csrf_input() }}
+                <label class="sr-only" for="ded-{{ r.id }}">Deductions ₹ for {{ r.nurse }}</label>
+                <input class="input-inline" id="ded-{{ r.id }}" name="deductions" type="number"
+                       step="0.01" min="0" value="{{ r.deductions }}" placeholder="Deductions">
+                <label class="sr-only" for="bon-{{ r.id }}">Bonus ₹ for {{ r.nurse }}</label>
+                <input class="input-inline" id="bon-{{ r.id }}" name="bonus" type="number"
+                       step="0.01" min="0" value="{{ r.bonus }}" placeholder="Bonus">
+                <button class="btn btn-sm btn-ghost" type="submit">Adjust</button>
+              </form>
+
+              {% if r.advance_pending %}
+              <form method="post" action="/admin/salary/{{ r.id }}/approve-advance" class="act-form">
+                {{ csrf_input() }}
+                <button class="btn btn-sm btn-secondary" type="submit">Approve advance</button>
+              </form>
+              <form method="post" action="/admin/salary/{{ r.id }}/reject-advance" class="act-form"
+                    data-confirm="Reject this advance request?">
+                {{ csrf_input() }}
+                <button class="btn btn-sm btn-danger" type="submit">Reject</button>
+              </form>
+              {% endif %}
+
+              {% if r.status != "PAID" %}
+              <form method="post" action="/admin/salary/{{ r.id }}/pay" class="act-form">
+                {{ csrf_input() }}
+                <label class="sr-only" for="paymode-{{ r.id }}">Payment mode for {{ r.nurse }}</label>
+                <select id="paymode-{{ r.id }}" name="mode" class="input-inline">
+                  <option value="CASH">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="BANK">Bank</option>
+                </select>
+                <label class="sr-only" for="payref-{{ r.id }}">Payment reference</label>
+                <input id="payref-{{ r.id }}" name="reference" class="input-inline w-ref" placeholder="Reference">
+                <button class="btn btn-sm btn-primary" type="submit">Mark paid</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<p class="muted">Salary for this month has not been generated yet — use Generate above.</p>
+<div class="card">
+  <div class="empty">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-banknote"></use></svg></div>
+    <h3>Salary for {{ month }} is not generated yet</h3>
+    <p>Run “Generate month” above — it is idempotent, so running it twice is safe.</p>
+    <form method="post" action="/admin/salary/generate-month" class="inline-group justify-center">
+      {{ csrf_input() }}
+      <input type="hidden" name="month" value="{{ month }}">
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>Generate {{ month }}
+      </button>
+    </form>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

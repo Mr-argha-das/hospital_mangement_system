@@ -470,7 +470,8 @@ def test_closed_patients_excluded_from_picker_and_kpi(tmp_path):
            PatientProfile.objects(status__ne="CLOSED").order_by("name")]
     assert str(closed.id) not in ids
 
-    # 2) KPI "Patients under care" closed duty par count NAHI
+    # 2) Under-care KPI counts every active service window, not only patients
+    # with a nurse duty; the closed patient must remain excluded.
     nurse_user = User.objects(phone="9876543210").first()
     NurseDuty(
         nurse=nurse_user, patient=closed,
@@ -481,8 +482,14 @@ def test_closed_patients_excluded_from_picker_and_kpi(tmp_path):
     from app.services.panel_dashboard_service import kpi_cards, parse_range
     admin = User.objects(role=Role.ADMIN).first()
     cards = kpi_cards(admin, parse_range("today"), False)
-    val = next(c["value"] for c in cards if c["key"] == "patients")
-    assert val == "0", "closed patient not in under-care KPI"
+    val = int(next(c["value"] for c in cards if c["key"] == "patients"))
+    expected_open = sum(
+        1 for profile in PatientProfile.objects()
+        if (profile.status or "OPEN") == "OPEN"
+        and (profile.service_end is None or profile.service_end > date.today())
+    )
+    assert val == expected_open
+    assert val > 0, "active service windows should count without nurse assignment"
 
     # 3) patients list filter CLOSED dikhata hai (tri-state tabs)
     #    (route test neeche UI flow mein)

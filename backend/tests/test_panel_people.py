@@ -3,7 +3,7 @@ activate/deactivate (soft), assign nurse/doctor, relative approve + permission
 checkboxes, audit rows, module 403, pagination cap."""
 import re
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models.audit import AdminAuditLog
 from app.models.doctor import DoctorProfile, DoctorVisit
 from app.models.nurse import NurseDuty
@@ -56,6 +56,7 @@ def test_patient_create_and_duplicate(client):
     p = PatientProfile.objects(user=u).first()
     assert p.age == 45 and p.diagnosis == "fever"
     assert AdminAuditLog.objects(action="create", module="patients").count() == 1
+    assert u.password_hash is None  # blank optional field keeps OTP-only account
 
     # duplicate phone -> 409
     r2 = client.post(
@@ -72,6 +73,57 @@ def test_patient_create_and_duplicate(client):
         follow_redirects=False,
     )
     assert r3.status_code == 400
+
+
+def test_patient_password_can_be_set_on_create_and_for_existing_account(client):
+    csrf = _auth(client)
+    page = client.get("/admin/patients")
+    assert 'name="password"' in page.text
+    assert "Login password (optional)" in page.text
+
+    created = client.post(
+        "/admin/patients/create",
+        data={"_csrf": csrf, "phone": "8855111222", "name": "Password Patient",
+              "password": "TestPass123"},
+        follow_redirects=False,
+    )
+    assert created.status_code == 302, created.text
+    user = User.objects(phone="8855111222").first()
+    assert user.password_hash != "TestPass123"
+    assert verify_password("TestPass123", user.password_hash)
+    login = client.post("/auth/login-password", json={
+        "phone": "8855111222", "password": "TestPass123",
+    })
+    assert login.status_code == 200, login.text
+
+    # Imported/legacy account has no password; patient detail can set one.
+    legacy, _ = _patient(phone="8855111333", name="Legacy Patient")
+    detail = client.get(f"/admin/patients/{legacy.id}")
+    assert 'name="password"' in detail.text
+    updated = client.post(
+        f"/admin/patients/{legacy.id}/update",
+        data={"_csrf": csrf, "name": "Legacy Patient", "password": "TestPass123"},
+        follow_redirects=False,
+    )
+    assert updated.status_code == 302, updated.text
+    legacy.reload()
+    assert verify_password("TestPass123", legacy.password_hash)
+    login = client.post("/auth/login-password", json={
+        "phone": "8855111333", "password": "TestPass123",
+    })
+    assert login.status_code == 200, login.text
+
+
+def test_patient_create_rejects_short_optional_password(client):
+    csrf = _auth(client)
+    response = client.post(
+        "/admin/patients/create",
+        data={"_csrf": csrf, "phone": "8855111444", "name": "Short Password",
+              "password": "short"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 400
+    assert User.objects(phone="8855111444").first() is None
 
 
 def test_patient_edit_and_deactivate_soft(client):
@@ -276,6 +328,35 @@ def test_relative_create_and_approve_with_checkboxes(client):
     assert r4.status_code == 302
     access.reload()
     assert access.permissions == ["notes"]
+
+
+def test_relative_password_create_and_reset(client):
+    csrf = _auth(client)
+    created = client.post(
+        "/admin/relatives/users/create",
+        data={"_csrf": csrf, "phone": "7077333333", "name": "Relative Login",
+              "password": "TestPass123"},
+        follow_redirects=False,
+    )
+    assert created.status_code == 302, created.text
+    relative = User.objects(phone="7077333333").first()
+    assert verify_password("TestPass123", relative.password_hash)
+    assert client.post("/auth/login-password", json={
+        "phone": "7077333333", "password": "TestPass123",
+    }).status_code == 200
+
+    # The relative users list includes an optional password-reset field.
+    page = client.get("/admin/relatives")
+    assert f"rel-password-{relative.id}" in page.text
+    reset = client.post(
+        f"/admin/relatives/users/{relative.id}/update",
+        data={"_csrf": csrf, "name": "Relative Login", "password": "NewPass123"},
+        follow_redirects=False,
+    )
+    assert reset.status_code == 302, reset.text
+    relative.reload()
+    assert verify_password("NewPass123", relative.password_hash)
+    assert not verify_password("TestPass123", relative.password_hash)
 
 
 def test_relative_user_toggle_and_update(client):

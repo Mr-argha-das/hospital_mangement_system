@@ -389,11 +389,18 @@ body.sidebar-rail .profile-card > .icon {
   display: none;
 }
 body.sidebar-rail .sidebar-head {
-  justify-content: center;
-  padding: 0;
+  justify-content: space-between;
+  gap: 0;
+  padding: 0 6px;
 }
 body.sidebar-rail .sidebar-collapse {
-  display: none;
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 30px;
+}
+body.sidebar-rail .sidebar-collapse .icon {
+  transform: rotate(180deg);
 }
 body.sidebar-rail .nav-link {
   justify-content: center;

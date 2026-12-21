@@ -125,26 +125,93 @@
 
   /* ---- sidebar collapse (rail) — desktop only, persisted ---------------- */
   var RAIL_KEY = "wecare-rail";
+  var railToggle = document.querySelector("[data-rail-toggle]");
+
+  function syncRailToggle() {
+    if (!railToggle) return;
+    var collapsed = document.body.classList.contains("sidebar-rail");
+    railToggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
+    railToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    railToggle.setAttribute("title", collapsed ? "Expand sidebar" : "Collapse sidebar");
+  }
+
   try {
     if (localStorage.getItem(RAIL_KEY) === "1") document.body.classList.add("sidebar-rail");
   } catch (e) { /* ignore */ }
+  syncRailToggle();
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-rail-toggle]");
     if (!t) return;
     var on = document.body.classList.toggle("sidebar-rail");
     try { localStorage.setItem(RAIL_KEY, on ? "1" : "0"); } catch (err) { /* ignore */ }
+    syncRailToggle();
+  });
+
+  /* ---- create panels (patients, doctors, staff, nurses, billing) -------- */
+  document.addEventListener("click", function (e) {
+    var opener = e.target.closest("[data-panel-toggle]");
+    var closer = e.target.closest("[data-panel-close]");
+    var control = opener || closer;
+    if (!control) return;
+
+    var panelId = control.getAttribute(opener ? "data-panel-toggle" : "data-panel-close");
+    var panel = panelId && document.getElementById(panelId);
+    if (!panel || panel.tagName.toLowerCase() !== "details") return;
+
+    if (opener) {
+      panel.open = !panel.open;
+      opener.setAttribute("aria-expanded", panel.open ? "true" : "false");
+      if (panel.open) {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        var firstField = panel.querySelector("input:not([type=hidden]), select, textarea");
+        if (firstField) firstField.focus({ preventScroll: true });
+      }
+    } else {
+      panel.open = false;
+      document.querySelectorAll("[data-panel-toggle]").forEach(function (button) {
+        if (button.getAttribute("data-panel-toggle") === panelId) {
+          button.setAttribute("aria-expanded", "false");
+        }
+      });
+      var openerButton = Array.prototype.find.call(
+        document.querySelectorAll("[data-panel-toggle]"),
+        function (button) { return button.getAttribute("data-panel-toggle") === panelId; }
+      );
+      if (openerButton) openerButton.focus();
+    }
+  });
+  document.querySelectorAll("[data-panel-toggle]").forEach(function (button) {
+    var panel = document.getElementById(button.getAttribute("data-panel-toggle"));
+    button.setAttribute("aria-expanded", panel && panel.open ? "true" : "false");
+  });
+  document.querySelectorAll("details.panel[id]").forEach(function (panel) {
+    panel.addEventListener("toggle", function () {
+      document.querySelectorAll("[data-panel-toggle]").forEach(function (button) {
+        if (button.getAttribute("data-panel-toggle") === panel.id) {
+          button.setAttribute("aria-expanded", panel.open ? "true" : "false");
+        }
+      });
+    });
   });
 
   /* ---- mobile drawer ---------------------------------------------------- */
+  var navToggle = document.querySelector("[data-nav-toggle]");
+  function setNavOpen(open) {
+    document.body.classList.toggle("nav-open", open);
+    if (navToggle) {
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    }
+  }
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-nav-toggle]")) {
-      document.body.classList.toggle("nav-open");
-    } else if (e.target.closest("[data-nav-close]")) {
-      document.body.classList.remove("nav-open");
+      setNavOpen(!document.body.classList.contains("nav-open"));
+    } else if (e.target.closest("[data-nav-close]") || e.target.closest("[data-nav-link]")) {
+      setNavOpen(false);
     }
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") document.body.classList.remove("nav-open");
+    if (e.key === "Escape") setNavOpen(false);
   });
 
   /* ---- profile menu (sidebar bottom) ------------------------------------ */

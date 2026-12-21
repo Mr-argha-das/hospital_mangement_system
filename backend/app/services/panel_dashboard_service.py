@@ -8,6 +8,8 @@ report ke Open Questions mein documented hai.
 """
 from datetime import date, datetime, timedelta
 
+from mongoengine import Q
+
 from app.core.permissions import has_permission
 from app.models.audit import AdminAuditLog
 from app.models.nurse import NurseAttendance, NurseDuty, NurseProfile
@@ -122,10 +124,24 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
         for d in NurseDuty.objects(is_active=True).only("patient")
         if d.patient is not None
     ]
-    # closed patients "under care" KPI mein NAHI (spec)
+    # A patient is closed either by the explicit lifecycle state or by an
+    # elapsed service window. Use the same date boundary as the patient detail.
+    today = date.today()
+    closed_patients = PatientProfile.objects(
+        Q(status="CLOSED") | Q(service_end__lte=today)
+    ).count()
+
+    # Under-care count excludes both explicitly closed cases and ended service
+    # windows. Null/missing service_end means no scheduled end, so still active.
     patients_under_care = (
         PatientProfile.objects(
-            id__in=duty_patient_ids, status__ne="CLOSED"
+            Q(id__in=duty_patient_ids)
+            & Q(status__ne="CLOSED")
+            & (
+                Q(service_end__gt=today)
+                | Q(service_end__exists=False)
+                | Q(service_end=None)
+            )
         ).count()
         if duty_patient_ids else 0
     )
@@ -192,6 +208,13 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
             "delta": _delta(len(duty_flow), duty_prev, good_up=True),
             "spark": _bucketize([d.created_at for d in duty_flow], rng),
             "foot": f"{len(duty_flow)} new duties {when}",
+        },
+        {
+            "key": "closed_patients", "label": "Closed patients",
+            "value": str(closed_patients), "icon": "folder-open",
+            "href": can("patients"), "tone": "neutral",
+            "delta": None, "spark": None,
+            "foot": "closed status or service end date reached",
         },
         {
             "key": "attendance", "label": "Today's attendance",

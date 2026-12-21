@@ -35,13 +35,20 @@ def test_closed_patient_kpi_counts_closed_status_and_elapsed_service_windows(
     legacy_missing_status = _patient(
         make_user, "9899000007", end=today - timedelta(days=1),
     )
+    no_end_date = _patient(make_user, "9899000008")
+    active_without_nurse_duty = _patient(
+        make_user, "9899000009", end=today + timedelta(days=5),
+    )
+    blocked_but_future = _patient(
+        make_user, "9899000010", status="BLOCKED", end=today + timedelta(days=5),
+    )
     # Simulate an imported legacy row where the lifecycle field was never stored.
     PatientProfile._get_collection().update_one(
         {"_id": legacy_missing_status.id}, {"$unset": {"status": ""}},
     )
 
-    # Ended duty patient must not remain in the under-care KPI; a future
-    # service end remains active. Explicit CLOSED also stays excluded.
+    # A nurse assignment is intentionally not required for an OPEN patient to
+    # count as under care. Expired, CLOSED, and BLOCKED records stay excluded.
     make_duty(nurse, ended_yesterday)
     make_duty(nurse, ends_tomorrow)
     make_duty(nurse, explicitly_closed)
@@ -52,5 +59,8 @@ def test_closed_patient_kpi_counts_closed_status_and_elapsed_service_windows(
 
     assert "Closed patients" in labels
     assert values["closed_patients"] == "5"
-    assert values["patients"] == "1"
+    assert values["patients"] == "3"  # future dates + no end date, with or without duty
     assert ends_today.service_end == today
+    assert no_end_date.service_end is None
+    assert active_without_nurse_duty.status == "OPEN"
+    assert blocked_but_future.status == "BLOCKED"

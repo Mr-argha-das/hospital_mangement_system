@@ -107,7 +107,7 @@ def _bucketize(timestamps: list[datetime], rng: dict) -> list[int]:
 
 
 def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
-    """4-7 KPI cards: value, delta (period vs prev period), spark, deep-link.
+    """5-8 KPI cards: value, delta (period vs prev period), spark, deep-link.
     Money KPI sirf show_billing=True par."""
     now, start = rng["now"], rng["start"]
     active_nurses = User.objects(role=Role.NURSE, is_active=True).count()
@@ -119,32 +119,21 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     active_duties = NurseDuty.objects(
         is_active=True, duty_start__lte=now, duty_end__gte=now
     ).count()
-    duty_patient_ids = [
-        d.patient.id
-        for d in NurseDuty.objects(is_active=True).only("patient")
-        if d.patient is not None
-    ]
-    # A patient is closed either by the explicit lifecycle state or by an
-    # elapsed service window. Use the same date boundary as the patient detail.
+    # Use the same patient-list lifecycle and service-window rules. A case is
+    # under care when it is OPEN (legacy missing status defaults to OPEN) and
+    # its end date is in the future or absent; nurse assignment is not required.
     today = date.today()
     closed_patients = PatientProfile.objects(
         Q(status="CLOSED") | Q(service_end__lte=today)
     ).count()
-
-    # Under-care count excludes both explicitly closed cases and ended service
-    # windows. Null/missing service_end means no scheduled end, so still active.
-    patients_under_care = (
-        PatientProfile.objects(
-            Q(id__in=duty_patient_ids)
-            & Q(status__ne="CLOSED")
-            & (
-                Q(service_end__gt=today)
-                | Q(service_end__exists=False)
-                | Q(service_end=None)
-            )
-        ).count()
-        if duty_patient_ids else 0
-    )
+    patients_under_care = PatientProfile.objects(
+        (Q(status="OPEN") | Q(status__exists=False))
+        & (
+            Q(service_end__gt=today)
+            | Q(service_end__exists=False)
+            | Q(service_end=None)
+        )
+    ).count()
 
     def can(module: str) -> str:
         return f"/admin/{module}" if has_permission(user, module) else ""

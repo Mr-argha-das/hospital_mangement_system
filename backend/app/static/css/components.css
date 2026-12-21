@@ -35,6 +35,17 @@
 .btn:active {
   transform: translateY(1px);
 }
+.btn:focus-visible,
+a.btn:focus-visible,
+.icon-btn:focus-visible {
+  outline: 3px solid var(--brand-400);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-400) 24%, transparent);
+}
+.btn:active:not(:disabled) {
+  filter: brightness(0.96);
+}
+
 .btn:disabled,
 .btn[aria-disabled="true"] {
   opacity: 0.55;
@@ -2012,3 +2023,23 @@ td.empty {
    `.cell-status` is emitted by components/data.html for status-like columns. */
 .cell-status { white-space: nowrap; }
 .cell-status .badge { margin-inline-end: 0; }
+
+
+/* Current site/app branding preview in admin settings. */
+.branding-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink-600);
+}
+.branding-preview img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}

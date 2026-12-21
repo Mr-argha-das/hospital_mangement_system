@@ -118,6 +118,7 @@
           <th scope="col">Police</th>
           <th scope="col">Account</th>
           <th scope="col">Joined</th>
+          <th scope="col" class="row-actions">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -127,7 +128,7 @@
             <div class="cell-main">
               <span class="avatar sm" aria-hidden="true">{{ (r.name or r.phone)[:2]|upper }}</span>
               <span>
-                <a href="/admin/nurses/{{ r.id }}" class="semibold">{{ r.name or "Unnamed nurse" }}</a>
+                <span class="semibold">{{ r.name or "Unnamed nurse" }}</span>
               </span>
             </div>
           </td>
@@ -150,10 +151,26 @@
           <td data-label="Joined" class="nowrap">
             {% if r.created_at %}{{ r.created_at.strftime('%d %b %Y') }}{% else %}<span class="dash">—</span>{% endif %}
           </td>
+          <td data-label="Actions" class="row-actions">
+            <div class="cell-actions">
+              <a class="btn btn-sm btn-secondary" href="/admin/nurses/{{ r.id }}">Edit</a>
+              {% if r.active %}
+              <form method="post" action="/admin/nurses/{{ r.id }}/block" class="inline" data-confirm="Deactivate this account? Its records and attendance history will remain.">
+                {{ csrf_input() }}
+                <button class="btn btn-sm btn-danger" type="submit">Deactivate</button>
+              </form>
+              {% else %}
+              <form method="post" action="/admin/nurses/{{ r.id }}/unblock" class="inline">
+                {{ csrf_input() }}
+                <button class="btn btn-sm btn-secondary" type="submit">Reactivate</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
         </tr>
         {% else %}
         <tr>
-          <td class="empty-cell" colspan="6">
+          <td class="empty-cell" colspan="7">
             <div class="empty">
               <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></div>
               <h3>No nurses found</h3>

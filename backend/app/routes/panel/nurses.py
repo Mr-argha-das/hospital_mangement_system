@@ -210,6 +210,15 @@ def _flash_redirect(location: str, message: str, category: str = "success") -> R
     return resp
 
 
+@router.post("/nurses/{nurse_id}/update")
+async def nurse_update(
+    request: Request, nurse_id: str, user: User = Depends(module_guard),
+):
+    form = dict(await request.form())
+    svc.update_nurse_profile(user, request, nurse_id, form)
+    return _flash_redirect(f"/admin/nurses/{nurse_id}", "Profile updated")
+
+
 @router.post("/nurses/{nurse_id}/approve")
 def nurse_approve(
     request: Request, nurse_id: str,

@@ -105,6 +105,9 @@ app.include_router(panel_routes)
 
 # --- Static mounts ---
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+UPLOADS_DIR = BASE_DIR / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 
 @app.get("/health", tags=["health"])

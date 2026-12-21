@@ -3,9 +3,9 @@ advance request/approve/reject (ek hi PENDING), mark-paid mode+reference,
 my-salary + payslip PDF (own-only scoping)."""
 from datetime import date
 
-from app.models.nurse import NurseAttendance, NurseDuty, NurseSalary
+from app.models.nurse import NurseAttendance, NurseConsent, NurseDuty, NurseSalary
 from app.services.nurse_service import utcnow
-from app.services.salary_service import calculate_salary
+from app.services.salary_service import calculate_salary, monthly_salary_base
 
 ADMIN = ("9000000001", "Admin@12345")
 NOW = utcnow()
@@ -41,6 +41,12 @@ def test_formula_zero():
     c = calculate_salary(present_days=0, per_day_rate_paise=10000)
     assert c["base"] == 0
     assert c["net"] == 0
+
+
+def test_monthly_salary_is_prorated_by_calendar_days():
+    assert monthly_salary_base(3100000, 15, 30) == 1550000
+    assert monthly_salary_base(3100000, 31, 31) == 3100000
+    assert monthly_salary_base(3100000, 0, 31) == 0
 
 
 # ---------------------------------------------------------------- helpers
@@ -85,6 +91,26 @@ def test_generate_monthly_idempotent(client, api_login, make_nurse, make_patient
     assert row.base == 80000          # 2 days x 40000 paise
     assert row.net == 80000
     assert row.status == "PENDING"
+
+
+def test_generate_prorates_verified_monthly_consent_salary(
+    client, api_login, make_nurse, make_patient,
+):
+    nurse = _seed_nurse_salary_ready(make_nurse, make_patient, days=(1, 2))
+    NurseConsent(
+        nurse=nurse,
+        salary=3_100_000,
+        accepted_terms=True,
+        accepted_duty=True,
+        accepted_payment=True,
+        admin_verified=True,
+    ).save()
+    _generate(client, api_login(*ADMIN))
+    row = NurseSalary.objects(nurse=nurse, month=MONTH).first()
+    calendar_days = (date(NOW.year + (NOW.month == 12), (NOW.month % 12) + 1, 1) - date(NOW.year, NOW.month, 1)).days
+    expected = (3_100_000 * 2 + calendar_days // 2) // calendar_days
+    assert row.base == expected
+    assert row.net == expected
 
 
 def test_generate_skips_nurses_without_attendance(client, api_login, make_nurse, make_patient):

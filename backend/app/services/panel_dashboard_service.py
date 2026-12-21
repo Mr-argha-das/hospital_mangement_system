@@ -110,6 +110,7 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     """5-8 KPI cards: value, delta (period vs prev period), spark, deep-link.
     Money KPI sirf show_billing=True par."""
     now, start = rng["now"], rng["start"]
+    today = rng["today0"].date()
     active_nurses = User.objects(role=Role.NURSE, is_active=True).count()
     present_today = NurseAttendance.objects(
         date=rng["today0"].date(), punch_in_at__ne=None
@@ -119,13 +120,9 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     active_duties = NurseDuty.objects(
         is_active=True, duty_start__lte=now, duty_end__gte=now
     ).count()
-    # Use the same patient-list lifecycle and service-window rules. A case is
-    # under care when it is OPEN (legacy missing status defaults to OPEN) and
-    # its end date is in the future or absent; nurse assignment is not required.
-    today = date.today()
-    closed_patients = PatientProfile.objects(
-        Q(status="CLOSED") | Q(service_end__lte=today)
-    ).count()
+    # Match the patient list's tri-state status filter. Legacy missing status
+    # is OPEN, and an expired service window is displayed separately as derived.
+    closed_patients = PatientProfile.objects(status="CLOSED").count()
     patients_under_care = PatientProfile.objects(
         (Q(status="OPEN") | Q(status__exists=False))
         & (
@@ -203,7 +200,7 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
             "value": str(closed_patients), "icon": "folder-open",
             "href": can("patients"), "tone": "neutral",
             "delta": None, "spark": None,
-            "foot": "closed status or service end date reached",
+            "foot": "patients marked CLOSED",
         },
         {
             "key": "attendance", "label": "Today's attendance",

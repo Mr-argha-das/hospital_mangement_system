@@ -19,6 +19,7 @@ class SiteSettings(LegacyImport):
     company_address = StringField(default="")
     company_phone = StringField(default="")
     company_email = StringField(default="")
+    logo_path = StringField(default="")  # uploaded brand image path served by /uploads
     # Phase 5: About/Terms/Privacy HTML — save par sanitize (html_sanitize),
     # render autoescape+sanitized (app hi serve karta hai).
     about_html = StringField(default="")

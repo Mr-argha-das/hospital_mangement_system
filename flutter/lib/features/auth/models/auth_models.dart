@@ -64,16 +64,37 @@ class PublicSettings {
     required this.requireOnboardingPayment,
     required this.joiningFeeAmount,
     required this.companyName,
+    this.companyAddress = '',
+    this.companyPhone = '',
+    this.companyEmail = '',
+    this.logoUrl,
+    this.aboutHtml = '',
+    this.termsHtml = '',
+    this.privacyHtml = '',
   });
 
   final bool requireOnboardingPayment;
   final int joiningFeeAmount; // PAISE
   final String companyName;
+  final String companyAddress;
+  final String companyPhone;
+  final String companyEmail;
+  final String? logoUrl;
+  final String aboutHtml;
+  final String termsHtml;
+  final String privacyHtml;
 
   factory PublicSettings.fromJson(Map<String, dynamic> j) => PublicSettings(
         requireOnboardingPayment:
             j['require_onboarding_payment'] as bool? ?? false,
         joiningFeeAmount: (j['joining_fee_amount'] as num?)?.toInt() ?? 0,
         companyName: j['company_name']?.toString() ?? 'WeCare',
+        companyAddress: j['company_address']?.toString() ?? '',
+        companyPhone: j['company_phone']?.toString() ?? '',
+        companyEmail: j['company_email']?.toString() ?? '',
+        logoUrl: j['logo_url']?.toString(),
+        aboutHtml: j['about_html']?.toString() ?? '',
+        termsHtml: j['terms_html']?.toString() ?? '',
+        privacyHtml: j['privacy_html']?.toString() ?? '',
       );
 }

@@ -2,8 +2,7 @@
 ///   send-otp {phone}; verify-otp {phone, otp ^\d{6}$} -> TokenResponse
 ///   login-password -> TokenResponse; update-password -> TokenResponse
 ///   delete-account -> {detail} (NO body); me -> UserOut
-///   /settings/public -> {require_onboarding_payment, joining_fee_amount,
-///                        company_name}
+///   /settings/public -> public company branding + about/terms/privacy copy
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/features/auth/models/auth_models.dart';
 
@@ -24,6 +23,18 @@ class AuthService {
     final j = await ApiClient.post(
       '/auth/login-password',
       body: {'phone': phone, 'password': password},
+    );
+    return TokenResponse.fromJson(j);
+  }
+
+  Future<TokenResponse> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final j = await ApiClient.post(
+      '/auth/reset-password',
+      body: {'phone': phone, 'otp': otp, 'new_password': newPassword},
     );
     return TokenResponse.fromJson(j);
   }

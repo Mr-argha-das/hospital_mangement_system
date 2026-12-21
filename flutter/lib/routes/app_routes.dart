@@ -8,6 +8,8 @@ import 'package:wecare_newapp/features/auth/screens/biometric_lock_page.dart';
 import 'package:wecare_newapp/features/auth/screens/delete_content_screen.dart';
 import 'package:wecare_newapp/features/auth/screens/login_screen.dart';
 import 'package:wecare_newapp/features/auth/screens/otp_screen.dart';
+import 'package:wecare_newapp/features/auth/screens/public_content_screen.dart';
+import 'package:wecare_newapp/features/auth/screens/reset_password_screen.dart';
 import 'package:wecare_newapp/features/auth/screens/update_password_screen.dart';
 import 'package:wecare_newapp/features/nurse/screens/consent_screen.dart';
 import 'package:wecare_newapp/features/nurse/screens/face_enroll_screen.dart';
@@ -51,6 +53,14 @@ Route<dynamic>? onGenerateRoute(RouteSettings settings) {
       return _sheet(settings, builder: (_) => OtpScreen(phone: phone));
     case AppRoutes.updatePassword:
       return _sheet(settings, builder: (_) => const UpdatePasswordScreen());
+    case AppRoutes.resetPassword:
+      return _sheet(settings, builder: (_) => const ResetPasswordScreen());
+    case AppRoutes.publicContent:
+      final section = settings.arguments as String? ?? 'about';
+      return _sheet(
+        settings,
+        builder: (_) => PublicContentScreen(section: section),
+      );
     case AppRoutes.deleteAccount:
       return _sheet(settings, builder: (_) => const DeleteContentScreen());
     case AppRoutes.account:

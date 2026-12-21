@@ -60,6 +60,7 @@
   {{ summary_item('Late', grid.counts.late, 'warning') }}
   {{ summary_item('Absent', grid.counts.absent, 'danger') }}
   {{ summary_item('Upcoming', grid.counts.future, 'neutral') }}
+  {{ summary_item('Worked this month', monthly_worked_label, 'info') }}
 </div>
 
 {# ---------------- Calendar ---------------- #}
@@ -114,7 +115,7 @@
   <div class="card-head">
     <div>
       <div class="card-title">Punches</div>
-      <div class="card-sub">Face score and GPS are recorded for every punch.</div>
+      <div class="card-sub">Face score, GPS, and derived working time are recorded for every punch. Open shifts count up to now.</div>
     </div>
   </div>
   <div class="table-wrap" data-responsive>
@@ -124,6 +125,7 @@
           <th scope="col">Date</th>
           <th scope="col">Punch in</th>
           <th scope="col">Punch out</th>
+          <th scope="col">Worked</th>
           <th scope="col">Method</th>
           <th scope="col">Face score</th>
           <th scope="col">GPS</th>
@@ -135,7 +137,8 @@
         <tr>
           <td data-label="Date" class="nowrap">{{ p.date }}</td>
           <td data-label="Punch in" class="nowrap">{{ p.punch_in.strftime('%H:%M') if p.punch_in else '—' }}</td>
-          <td data-label="Punch out" class="nowrap">{{ p.punch_out.strftime('%H:%M') if p.punch_out else '—' }}</td>
+          <td data-label="Punch out" class="nowrap">{{ p.punch_out.strftime('%H:%M') if p.punch_out else 'In progress' if p.punch_in else '—' }}</td>
+          <td data-label="Worked" class="nowrap">{{ (p.worked_minutes // 60) ~ 'h ' ~ ('%02d'|format(p.worked_minutes % 60)) ~ 'm' if p.worked_minutes is not none else '—' }}</td>
           <td data-label="Method">{{ p.method or '—' }}</td>
           <td data-label="Face score" class="num-cell">{{ '%.3f'|format(p.face_score) if p.face_score is not none else '—' }}</td>
           <td data-label="GPS" class="mono">
@@ -153,7 +156,7 @@
         </tr>
         {% else %}
         <tr>
-          <td class="empty-cell" colspan="7">
+          <td class="empty-cell" colspan="8">
             <div class="empty">
               <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg></div>
               <h3>No punches this month</h3>

@@ -24,6 +24,7 @@ from app.schemas.auth import (
     LoginPasswordRequest,
     MessageResponse,
     PermissionsOut,
+    ResetPasswordRequest,
     SendOtpRequest,
     TokenResponse,
     UpdatePasswordRequest,
@@ -91,6 +92,27 @@ def verify_otp(payload: VerifyOtpRequest) -> TokenResponse:
 
     user.otp_code = None  # ek-baar-use
     user.otp_expires = None
+    return _issue_token(user)
+
+
+# ---------------------------------------------------------------- password reset
+@router.post("/reset-password", response_model=TokenResponse)
+def reset_password(payload: ResetPasswordRequest) -> TokenResponse:
+    """Reset password after validating the one-time phone OTP."""
+    user = _get_user_by_phone(payload.phone)
+    if user is None:
+        raise HTTPException(status_code=404, detail="No account found for this phone number")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is blocked. Contact admin.")
+    if not user.otp_code or not user.otp_expires or user.otp_expires < utcnow():
+        raise HTTPException(status_code=400, detail="OTP expired or invalid")
+    if not verify_password(payload.otp, user.otp_code):
+        raise HTTPException(status_code=400, detail="OTP expired or invalid")
+
+    user.password_hash = hash_password(payload.new_password)
+    user.otp_code = None
+    user.otp_expires = None
+    user.bump_token_version()
     return _issue_token(user)
 
 

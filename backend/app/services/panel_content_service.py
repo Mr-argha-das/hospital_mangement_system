@@ -113,19 +113,58 @@ def save_pages(admin: User, request: Request, form: dict) -> SiteSettings:
 
 
 # ---------------------------------------------------------------- site settings
+def _store_brand_logo(upload) -> str | None:
+    """Validate and store an uploaded raster logo under the ignored uploads dir."""
+    if upload is None or not getattr(upload, "filename", ""):
+        return None
+    from io import BytesIO
+    from pathlib import Path
+    from uuid import uuid4
+
+    from fastapi import HTTPException
+    from PIL import Image, UnidentifiedImageError
+
+    content = upload.file.read(3 * 1024 * 1024 + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="Choose a logo image")
+    if len(content) > 3 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Logo image must be 3 MB or smaller")
+    try:
+        image = Image.open(BytesIO(content))
+        image.verify()
+        image_format = image.format
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=400, detail="Logo must be a valid PNG, JPEG or WebP image")
+    extensions = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}
+    extension = extensions.get(image_format or "")
+    if extension is None:
+        raise HTTPException(status_code=400, detail="Logo must be a PNG, JPEG or WebP image")
+
+    app_root = Path(__file__).resolve().parents[1]
+    directory = app_root / "uploads" / "brand"
+    directory.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid4().hex}.{extension}"
+    (directory / filename).write_bytes(content)
+    return f"/uploads/brand/{filename}"
+
+
 def save_site_settings(admin: User, request: Request, form: dict) -> SiteSettings:
     site = get_site_settings()
     site.company_name = str(form.get("company_name") or site.company_name)[:200]
     site.company_address = str(form.get("company_address") or "")[:500]
     site.company_phone = str(form.get("company_phone") or "")[:15]
     site.company_email = str(form.get("company_email") or "")[:120]
+    logo_path = _store_brand_logo(form.get("logo"))
+    if logo_path:
+        site.logo_path = logo_path
     from datetime import datetime, timezone
 
     site.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     site.save()
     log_audit(request, admin, action="update", module="settings",
               target_id=str(site.id),
-              summary=f"Site settings: {site.company_name}")
+              summary=f"Site settings: {site.company_name}"
+                      + (" (logo updated)" if logo_path else ""))
     return site
 
 

@@ -200,7 +200,8 @@
     document.body.classList.toggle("nav-open", open);
     if (navToggle) {
       navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      navToggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
+      navToggle.setAttribute("title", open ? "Close navigation" : "Open navigation");
     }
   }
   document.addEventListener("click", function (e) {

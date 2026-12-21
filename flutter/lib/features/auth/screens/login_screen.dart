@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wecare_newapp/core/app_build_info.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/auth/providers/auth_provider.dart';
+import 'package:wecare_newapp/features/auth/services/auth_service.dart';
+import 'package:wecare_newapp/features/auth/models/auth_models.dart';
+import 'package:wecare_newapp/config/api.dart';
 import 'package:wecare_newapp/routes/nav.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -19,8 +22,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   String? _error;
+  late final Future<PublicSettings?> _settingsFuture;
   bool _busy = false;
   bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _settingsFuture = _loadSettings();
+  }
+
+  Future<PublicSettings?> _loadSettings() async {
+    try {
+      return await AuthService().publicSettings();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void dispose() {
@@ -33,7 +51,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final phone = _phone.text.trim();
     final pw = _password.text;
     if (phone.length < 10) {
-      setState(() => _error = 'Enter10-digit phone number');
+      setState(() => _error = 'Enter a 10-digit phone number');
       return;
     }
     if (pw.isEmpty) {
@@ -44,8 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final err =
-        await ref.read(authProvider.notifier).loginPassword(phone, pw);
+    final err = await ref.read(authProvider.notifier).loginPassword(phone, pw);
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
@@ -59,7 +76,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _sendOtp() async {
     final phone = _phone.text.trim();
     if (phone.length < 10) {
-      setState(() => _error = 'Enter10-digit phone number first');
+      setState(() => _error = 'Enter a 10-digit phone number first');
       return;
     }
     setState(() {
@@ -89,15 +106,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.health_and_safety,
-                      size: 56, color: AppColors.primary),
-                  const SizedBox(height: 8),
-                  Text('WeCare',
-                      textAlign: TextAlign.center,
-                      style: text.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800)),
+                  FutureBuilder<PublicSettings?>(
+                    future: _settingsFuture,
+                    builder: (context, snapshot) {
+                      final settings = snapshot.data;
+                      final logoPath = settings?.logoUrl;
+                      final logoUri = logoPath == null || logoPath.isEmpty
+                          ? null
+                          : Uri.parse(kApiBaseUrl).resolve(logoPath);
+                      return Column(
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 76,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: logoUri == null
+                                ? const Icon(Icons.health_and_safety,
+                                    size: 42, color: AppColors.primary)
+                                : ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Image.network(
+                                      logoUri.toString(),
+                                      width: 72,
+                                      height: 72,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.health_and_safety,
+                                              size: 42,
+                                              color: AppColors.primary),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            settings?.companyName ?? 'WeCare',
+                            textAlign: TextAlign.center,
+                            style: text.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 4),
-                  Text('Login with your phone',
+                  Text('Sign in with your account',
                       textAlign: TextAlign.center, style: text.bodySmall),
                   const SizedBox(height: 24),
                   TextField(
@@ -143,7 +199,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: _busy ? null : _sendOtp,
-                    child: const Text('Login with OTP'),
+                    child: const Text('Continue with OTP'),
                   ),
                   const SizedBox(height: 16),
                   Center(
@@ -151,19 +207,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       spacing: 16,
                       children: [
                         TextButton(
-                          onPressed: () => Navigator.of(context)
-                              .pushNamed(AppRoutes.nurseSignup),
-                          child: const Text('Nurse? Create account'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context)
-                              .pushNamed(AppRoutes.updatePassword),
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context)
+                                  .pushNamed(AppRoutes.resetPassword),
                           child: const Text('Forgot password?'),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
+                  Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (final section in const ['about', 'terms', 'privacy'])
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pushNamed(
+                              AppRoutes.publicContent,
+                              arguments: section,
+                            ),
+                            child: Text(switch (section) {
+                              'terms' => 'Terms',
+                              'privacy' => 'Privacy',
+                              _ => 'About',
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Center(
                     child: Text(
                       AppBuildInfo.versionLabel,

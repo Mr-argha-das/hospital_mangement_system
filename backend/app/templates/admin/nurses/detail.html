@@ -55,6 +55,21 @@
 <div class="grid grid-side">
   {# ======================= Main column ======================= #}
   <div class="stack">
+    <div class="card">
+      <div class="card-head"><div><div class="card-title">Profile details</div><div class="card-sub">Update the contact details and care role.</div></div></div>
+      <form method="post" action="/admin/nurses/{{ user.id }}/update">
+        {{ csrf_input() }}
+        <div class="form-grid">
+          {{ form_field("name", "Full name", value=user.name, required=true) }}
+          {{ form_field("phone", "Phone number", value=user.phone, type="tel", required=true, inputmode="numeric") }}
+          {{ select("care_role", "Care role", care_roles, selected=profile.nurse_type or 'NURSING', required=true) }}
+        </div>
+        <div class="form-actions">
+          <span class="hint">Changes are audit-logged. Attendance and duty history are retained.</span>
+          <button class="btn btn-primary" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
     <div class="card" id="nurse-actions">
       <div class="card-head">
         <div>

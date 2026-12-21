@@ -48,6 +48,8 @@ def salary_rows(month: str) -> list[dict]:
                 "id": str(s.id),
                 "nurse_id": str(nurse.id),
                 "nurse": f"{nurse.name or ''} ({nurse.phone})".strip(),
+                "present_days": salary_service.present_days_for(nurse, month),
+                "pay_basis": salary_service.salary_basis(nurse)["kind"],
                 "base": (s.base or 0) / 100,
                 "advance": (s.advance or 0) / 100,
                 "deductions": (s.deductions or 0) / 100,

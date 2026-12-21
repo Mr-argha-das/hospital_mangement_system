@@ -16,4 +16,11 @@ def public_settings() -> dict:
         "require_onboarding_payment": settings.REQUIRE_ONBOARDING_PAYMENT,
         "joining_fee_amount": int(site.joining_fee_amount or 0),  # PAISE
         "company_name": site.company_name,
+        "company_address": site.company_address or "",
+        "company_phone": site.company_phone or "",
+        "company_email": site.company_email or "",
+        "logo_url": site.logo_path or None,
+        "about_html": site.about_html or "",
+        "terms_html": site.terms_html or "",
+        "privacy_html": site.privacy_html or "",
     }

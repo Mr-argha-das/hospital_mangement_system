@@ -70,6 +70,26 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
+  Future<String?> resetPassword({
+    required String phone,
+    required String otp,
+    required String newPassword,
+  }) async {
+    state = state.copyWith(busy: true, error: null);
+    try {
+      final t = await _svc.resetPassword(
+        phone: phone,
+        otp: otp,
+        newPassword: newPassword,
+      );
+      await _persist(t);
+      return null;
+    } on ApiError catch (e) {
+      state = state.copyWith(busy: false, error: e.message);
+      return e.message;
+    }
+  }
+
   Future<String?> updatePassword({
     String oldPassword = '',
     required String newPassword,

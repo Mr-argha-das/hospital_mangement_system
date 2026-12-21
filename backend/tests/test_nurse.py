@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.nurse import (
     BankDetails,
+    NurseAttendance,
     NurseConsent,
     NurseLiveLocation,
     NurseProfile,
@@ -264,6 +265,9 @@ def test_check_in_out_flow_and_double_checkout(client, make_nurse, make_patient,
 
     duty.reload()
     assert duty.check_in is not None and duty.check_out is not None
+    attendance = NurseAttendance.objects(nurse=nurse_user).first()
+    assert attendance is not None
+    assert attendance.punch_in_at is not None and attendance.punch_out_at is not None
 
     r = client.get("/nurse/duty/current", headers=headers)
     assert r.json()["duty"]["check_in"] is not None

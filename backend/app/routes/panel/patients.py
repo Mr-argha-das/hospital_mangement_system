@@ -94,7 +94,18 @@ def patient_detail(request: Request, patient_id: str, user: User = Depends(modul
         {"id": str(d.user.id), "label": f"{d.user.name or 'Dr'} — {d.user.phone}"}
         for d in DoctorProfile.objects().order_by("created_at").limit(500)
     ]
+    from app.services import panel_ops_service as ops_svc
+    equipment_rows = [
+        [
+            row["equipment"], row["asset_tag"],
+            row["assigned_at"].strftime("%Y-%m-%d %H:%M") if row["assigned_at"] else "—",
+            row["returned_at"].strftime("%Y-%m-%d %H:%M") if row["returned_at"] else "—",
+            row["status"],
+        ]
+        for row in ops_svc.equipment_assignments_for_patient(profile)
+    ]
     ctx = {
+        "equipment_rows": equipment_rows,
         "today": date.today(),
         "profile": profile,
         "owner": profile.user,

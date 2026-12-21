@@ -459,6 +459,22 @@ body.sidebar-rail .nav-link[data-tip]:focus-visible::after {
 @media (max-width: 1024px) {
   .menu-toggle {
     display: inline-grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink-800);
+    box-shadow: var(--shadow-sm);
+    transition: background var(--dur) var(--ease), transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .menu-toggle:hover {
+    background: var(--surface-2);
+    box-shadow: var(--shadow-md);
+  }
+  .menu-toggle:active {
+    transform: scale(.96);
   }
   .sidebar,
   body.sidebar-rail .sidebar {

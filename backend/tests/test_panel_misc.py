@@ -128,6 +128,31 @@ def test_site_settings_save(client):
     assert "WeCare Care Pvt Ltd" in page.text
 
 
+def test_logo_upload_is_exposed_in_public_settings(client):
+    from io import BytesIO
+    from PIL import Image
+
+    csrf = _auth(client)
+    image = Image.new("RGB", (8, 8), (20, 120, 130))
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    response = client.post(
+        "/admin/settings/save",
+        data={"_csrf": csrf, "company_name": "Jaipur Care"},
+        files={"logo": ("brand.png", buffer.getvalue(), "image/png")},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302, response.text
+    public = client.get("/settings/public")
+    assert public.status_code == 200
+    body = public.json()
+    assert body["company_name"] == "Jaipur Care"
+    assert body["logo_url"].startswith("/uploads/brand/")
+    assert body["about_html"] == "" and "terms_html" in body and "privacy_html" in body
+    uploaded = client.get(body["logo_url"])
+    assert uploaded.status_code == 200 and uploaded.headers["content-type"] == "image/png"
+
+
 # ================================================================ audit viewer
 def test_audit_viewer_filters(client):
     csrf = _auth(client)
@@ -326,6 +351,37 @@ def test_equipment_crud_status_no_delete(client):
     assert AdminAuditLog.objects(action="update", module="equipment").count() == 1
     # hard delete nahi (spec)
     assert client.delete(f"/admin/equipment/{e.id}").status_code in (404, 405)
+
+
+def test_equipment_assignment_and_return_history(client, make_patient):
+    csrf = _auth(client)
+    from app.models.ops import Equipment, EquipmentAssignment
+
+    _user, patient = make_patient(phone="8899000001", name="Equipment patient")
+    equipment = Equipment(name="Oxygen concentrator", asset_tag="EQ-ASSIGN-1").save()
+    page = client.get("/admin/equipment/assignments")
+    assert page.status_code == 200 and "Assign equipment" in page.text
+
+    assigned = client.post(
+        "/admin/equipment/assign",
+        data={"_csrf": csrf, "equipment_id": str(equipment.id), "patient_id": str(patient.id)},
+        follow_redirects=False,
+    )
+    assert assigned.status_code == 302, assigned.text
+    equipment.reload()
+    assert equipment.status == "IN_USE"
+    record = EquipmentAssignment.objects(equipment=equipment, patient=patient).first()
+    assert record is not None and record.returned_at is None
+    assert client.get(f"/admin/equipment/assignments?patient_id={patient.id}").status_code == 200
+
+    returned = client.post(
+        f"/admin/equipment/assignments/{record.id}/return?patient_id={patient.id}",
+        data={"_csrf": csrf}, follow_redirects=False,
+    )
+    assert returned.status_code == 302, returned.text
+    record.reload()
+    equipment.reload()
+    assert record.returned_at is not None and equipment.status == "AVAILABLE"
 
 
 # ================================================================ medicine

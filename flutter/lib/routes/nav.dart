@@ -22,6 +22,8 @@ class AppRoutes {
   static const login = '/login';
   static const otp = '/otp';
   static const updatePassword = '/update-password';
+  static const resetPassword = '/reset-password';
+  static const publicContent = '/public-content';
   static const deleteAccount = '/delete-account';
   static const account = '/account';
   static const biometricLock = '/biometric-lock';

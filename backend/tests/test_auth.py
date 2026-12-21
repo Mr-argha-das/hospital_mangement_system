@@ -97,6 +97,30 @@ def test_otp_full_flow(client, make_user):
     assert r.status_code == 400
 
 
+def test_reset_password_uses_and_consumes_otp(client, make_user):
+    from app.core.security import verify_password
+
+    user = make_user("PATIENT", "8888888888", password="OldPass@123")
+    assert client.post("/auth/send-otp", json={"phone": user.phone}).status_code == 200
+    response = client.post(
+        "/auth/reset-password",
+        json={"phone": user.phone, "otp": settings.TEST_OTP, "new_password": "NewPass@123"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["role"] == "PATIENT"
+    user.reload()
+    assert verify_password("NewPass@123", user.password_hash)
+    assert user.otp_code is None and user.otp_expires is None
+    assert client.post(
+        "/auth/reset-password",
+        json={"phone": user.phone, "otp": settings.TEST_OTP, "new_password": "AnotherPass@123"},
+    ).status_code == 400
+    assert client.post(
+        "/auth/login-password",
+        json={"phone": user.phone, "password": "OldPass@123"},
+    ).status_code == 401
+
+
 def test_send_otp_unknown_phone_404(client):
     r = client.post("/auth/send-otp", json={"phone": "7777777777"})
     assert r.status_code == 404

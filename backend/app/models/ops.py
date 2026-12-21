@@ -73,6 +73,25 @@ class Equipment(LegacyImport):
     meta = {"collection": "equipment", "indexes": [{"fields": ["asset_tag"]}]}
 
 
+class EquipmentAssignment(Document):
+    """Historical link between an equipment item and a patient."""
+
+    equipment = ReferenceField(Equipment, required=True)
+    patient = ReferenceField("PatientProfile", required=True)
+    assigned_at = DateTimeField(default=utcnow)
+    returned_at = DateTimeField(null=True)
+    assigned_by = ReferenceField(User, null=True)
+    returned_by = ReferenceField(User, null=True)
+
+    meta = {
+        "collection": "equipment_assignments",
+        "indexes": [
+            {"fields": ["equipment", "returned_at"]},
+            {"fields": ["patient", "assigned_at"]},
+        ],
+    }
+
+
 class Complaint(Document):
     """Complaint ticket — trigger/resolve ke routes PHASE 4 mein (# PHASE 4)."""
 

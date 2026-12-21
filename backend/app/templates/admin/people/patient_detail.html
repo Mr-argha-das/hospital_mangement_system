@@ -121,6 +121,20 @@
     <div class="card table-card">
       <div class="card-head">
         <div>
+          <div class="card-title">Equipment</div>
+          <div class="card-sub">Current and returned equipment linked to this patient.</div>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="/admin/equipment/assignments?patient_id={{ owner.id }}">Manage equipment</a>
+      </div>
+      {{ data_table(["Equipment", "Asset tag", "Assigned", "Returned", "Status"], equipment_rows,
+                    empty_title='No equipment assigned',
+                    empty_message='Equipment assignments will appear here.',
+                    empty_icon='package') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
           <div class="card-title">Doctor visits</div>
           <div class="card-sub">Consultations linked to this patient.</div>
         </div>

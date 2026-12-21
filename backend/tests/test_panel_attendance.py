@@ -129,6 +129,28 @@ def test_punches_table_gps_map_link_and_face_score(client):
     assert "mlat=26.9124" in r.text
 
 
+
+def test_attendance_grid_shows_derived_work_time_and_month_total(client):
+    _auth(client)
+    nurse = _make_nurse(phone="9844000022", shift=None)
+    punch_in = utcnow() - timedelta(hours=8)
+    NurseAttendance(
+        nurse=nurse,
+        date=TODAY,
+        punch_in_at=punch_in,
+        punch_out_at=punch_in + timedelta(hours=7, minutes=25),
+        method="FACE",
+    ).save()
+
+    response = client.get(
+        "/admin/attendance",
+        params={"nurse_id": str(nurse.id), "month": THIS_MONTH},
+    )
+    assert response.status_code == 200, response.text
+    assert "7h 25m" in response.text
+    assert "Worked this month" in response.text
+
+
 def test_grid_unknown_nurse_404(client):
     _auth(client)
     r = client.get(

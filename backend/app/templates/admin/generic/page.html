@@ -10,7 +10,7 @@
      filters?{action, fields[]}, refresh?, page?, page_size?, total?, path,
      module_choices (admin users form only).
    ========================================================================= #}
-{% from "components/ui.html" import badge, notice with context %}
+{% from "components/ui.html" import badge, notice, tabs with context %}
 {% from "components/data.html" import data_table, filter_bar, pagination with context %}
 {% from "components/forms.html" import form_field, csrf_input with context %}
 
@@ -62,6 +62,12 @@
   </div>
   {% endif %}
 </div>
+{% if path == '/admin/equipment' %}
+{{ tabs([
+  {'label': 'Equipment list', 'href': '/admin/equipment', 'active': not request.query_params.get('edit_id')},
+  {'label': 'Patient assignments', 'href': '/admin/equipment/assignments', 'active': false}
+], label='Equipment views') }}
+{% endif %}
 
 {# ---------------- Create / edit form ---------------- #}
 {% if form %}
@@ -77,7 +83,13 @@
     {% if is_edit %}{{ badge('Editing', 'warning') }}{% endif %}
   </div>
 
-  <form method="post" action="{{ form.action }}">
+  {% if logo_preview %}
+  <div class="branding-preview">
+    <img src="{{ logo_preview }}" alt="Current application logo">
+    <span>Current application logo</span>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ form.action }}" enctype="multipart/form-data">
     {{ csrf_input() }}
     <div class="form-grid">
       {% for f in form.fields %}
@@ -109,6 +121,14 @@
               {% endfor %}
             </select>
           </div>
+        {% elif ftype == 'file' %}
+          <div class="field">
+            <label for="{{ fid }}">{{ f.label }}</label>
+            <input type="file" id="{{ fid }}" name="{{ f.name }}"
+                   accept="{{ f.accept|default('') }}"
+                   {% if f.required|default(false) %}required{% endif %}>
+            {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+          </div>
         {% elif ftype == 'modules' %}
           <fieldset class="fieldset field full">
             <legend>{{ f.label }}</legend>
@@ -134,6 +154,7 @@
                    {% if f.required|default(false) %}required aria-required="true"{% endif %}
                    placeholder="{{ f.placeholder|default('') }}"
                    {% if ftype == 'password' %}autocomplete="new-password"{% endif %}>
+            {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
           </div>
         {% endif %}
       {% endfor %}

@@ -33,6 +33,11 @@ class LoginPasswordRequest(PhoneSchema):
     password: str
 
 
+class ResetPasswordRequest(PhoneSchema):
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8)
+
+
 class UpdatePasswordRequest(BaseModel):
     # Agar user ke paas pehle se password hai to purana verify hota hai;
     # OTP-only user (no hash) token possession se naya password set kar sakta hai.

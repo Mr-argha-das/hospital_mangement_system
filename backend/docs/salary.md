@@ -5,19 +5,21 @@ Saara paisa **integer PAISE** (rule 5): ₹500 = `50000`. API contract mein bhi 
 ## Formula (pure function — `services/salary_service.py::calculate_salary`)
 
 ```
-base        = present_days × per_day_rate
-net         = base − advance − deductions + bonus
+daily base   = present_days × latest_duty_price_perday
+monthly base = verified_consent_salary × present_days ÷ calendar_days_in_month
+net          = base − advance − deductions + bonus
 ```
 
 | Component      | Source                                                   |
 |----------------|----------------------------------------------------------|
 | present_days   | Us month ki `NurseAttendance` rows jahan `punch_in_at` set (unique nurse+date) |
-| per_day_rate   | Nurse ki **latest** `NurseDuty.price_perday` (PAISE)     |
+| daily rate     | Nurse ki **latest** `NurseDuty.price_perday` (PAISE), when no verified monthly salary exists |
+| monthly rate   | `NurseConsent.salary` (PAISE), only when consent is admin-verified; prorated by calendar days |
 | advance        | Nurse ka advance request ya admin-adjusted (PAISE)       |
 | deductions     | Admin-entered (PAISE)                                    |
 | bonus          | Admin-entered (PAISE)                                    |
 
-- **Absences**: bill hi nahi hoti (sirf present days × rate).
+- **Absences**: unpaid. Daily contracts use present days × day rate; verified monthly contracts prorate the monthly amount by present/calendar days.
 - **Net negative**: allowed (advance > base) — clamp nahi (admin ko dikhe).
 - Half-day / overtime / late rules **nahi diye gaye** → Open Questions (v1 mein nahi).
 

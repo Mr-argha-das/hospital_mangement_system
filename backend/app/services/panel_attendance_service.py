@@ -106,6 +106,7 @@ def punches(nurse: User, month: str | None) -> list[dict]:
     year, mon = _parse_month(month)
     start, end = _month_bounds(year, mon)
     rows = []
+    now = utcnow()
     for a in NurseAttendance.objects(
         nurse=nurse, date__gte=start, date__lt=end
     ).order_by("date"):
@@ -115,6 +116,10 @@ def punches(nurse: User, month: str | None) -> list[dict]:
                 "https://www.openstreetmap.org/"
                 f"?mlat={a.latitude}&mlon={a.longitude}#map=17/{a.latitude}/{a.longitude}"
             )
+        worked_minutes = None
+        if a.punch_in_at is not None:
+            end_at = a.punch_out_at or now
+            worked_minutes = max(0, int((end_at - a.punch_in_at).total_seconds() // 60))
         rows.append(
             {
                 "id": str(a.id),
@@ -127,9 +132,15 @@ def punches(nurse: User, month: str | None) -> list[dict]:
                 "longitude": a.longitude,
                 "accuracy": a.accuracy,
                 "map_link": map_link,
+                "worked_minutes": worked_minutes,
             }
         )
     return rows
+
+
+def worked_time_label(minutes: int) -> str:
+    hours, remainder = divmod(minutes, 60)
+    return f"{hours}h {remainder:02d}m"
 
 
 def _parse_dt(value: str | None, field: str) -> datetime | None:

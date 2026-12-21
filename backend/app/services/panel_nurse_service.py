@@ -178,6 +178,43 @@ def create_staff(
     return {"id": str(user.id), "phone": phone, "care_role": care_role}
 
 
+# ---------------------------------------------------------------- profile edit
+def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dict) -> dict:
+    from mongoengine import NotUniqueError
+
+    from app.core.security import normalize_phone
+    from app.models.nurse import CARE_ROLES
+
+    user, profile = get_nurse_or_404(nurse_id)
+    name = str(form.get("name") or "").strip()
+    phone = normalize_phone(str(form.get("phone") or ""))
+    care_role = str(form.get("care_role") or profile.nurse_type or "NURSING").upper()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    if len(phone) != 10 or not phone.isdigit():
+        raise HTTPException(status_code=400, detail="Phone must be 10 digits")
+    if care_role not in CARE_ROLES:
+        raise HTTPException(status_code=400, detail="Invalid care role")
+    existing = User.objects(phone=phone).first()
+    if existing is not None and existing.id != user.id:
+        raise HTTPException(status_code=409, detail="Phone already registered")
+    old_phone = user.phone
+    user.name = name[:200]
+    user.phone = phone
+    try:
+        user.save()
+    except NotUniqueError:
+        raise HTTPException(status_code=409, detail="Phone already registered")
+    profile.nurse_type = care_role
+    profile.updated_at = utcnow()
+    profile.save()
+    log_audit(
+        request, admin, action="update", module="nurses",
+        target_id=str(user.id), summary=f"Nurse {old_phone} updated",
+    )
+    return {"detail": "Nurse profile updated"}
+
+
 # ---------------------------------------------------------------- actions
 def approve(admin: User, request: Request, nurse_id: str, reason: str = "") -> dict:
     user, profile = get_nurse_or_404(nurse_id)

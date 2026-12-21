@@ -46,7 +46,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Future<void> _verify() async {
     final code = _otp.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _error = 'Enter6-digit OTP');
+      setState(() => _error = 'Enter a 6-digit OTP');
       return;
     }
     setState(() {
@@ -88,7 +88,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('OTP verify')),
+      appBar: AppBar(title: const Text('Verify OTP')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

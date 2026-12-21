@@ -66,30 +66,31 @@
 
 {# 5 — Live duty map (attendance module wale admins ke liye) #}
 {% if map_payload %}
-{% call card(title='Live duty map', subtitle=(map_payload.count ~ ' nurse' ~ ('s' if map_payload.count != 1 else '') ~ ' checked in'),
+{% call card(title='Live duty map', subtitle='On-duty nurse locations refresh every 30 seconds',
              actions='<a class="btn btn-ghost btn-sm" href="/admin/attendance/live-map">View full map</a>') %}
-  {% if map_payload.count == 0 %}
-    {{ empty_state('No nurses checked in right now', 'Checked-in nurses will appear on the map with their last-seen time.', icon='map-pin', compact=true) }}
-  {% else %}
   <div class="map-split">
     <div class="map-frame">
       <div id="dash-map" data-pins='{{ map_payload.pins | tojson }}' aria-label="Live duty map"></div>
     </div>
-    <ul class="map-side">
-      {% for p in map_payload.pins %}
-      <li{% if p.stale %} class="stale"{% endif %}>
-        <span class="dot {% if p.stale %}dot-stale{% else %}dot-fresh{% endif %}" aria-hidden="true"></span>
-        <span class="grow">
-          <strong>{{ p.name }}</strong>
-          {% if p.ward %}<span class="muted xsmall"> · {{ p.ward }}</span>{% endif %}
-          <br><span class="xsmall muted">Last seen {{ p.last_seen }}</span>
-        </span>
-        {% if p.stale %}{{ badge('Stale', 'neutral', no_dot=true) }}{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
+    <div class="map-side-wrap">
+      <p id="dash-map-count" class="muted small">{{ map_payload.count }} nurse{% if map_payload.count != 1 %}s{% endif %} checked in</p>
+      <ul class="map-side" id="dash-map-nurses">
+        {% for p in map_payload.pins %}
+        <li{% if p.stale %} class="stale"{% endif %}>
+          <span class="dot {% if p.stale %}dot-stale{% else %}dot-fresh{% endif %}" aria-hidden="true"></span>
+          <span class="grow">
+            <strong>{{ p.name }}</strong>
+            {% if p.ward %}<span class="muted xsmall"> · {{ p.ward }}</span>{% endif %}
+            <br><span class="xsmall muted">Last seen {{ p.last_seen }}</span>
+          </span>
+          {% if p.stale %}{{ badge('Stale', 'neutral', no_dot=true) }}{% endif %}
+        </li>
+        {% else %}
+        <li class="muted">No nurses checked in right now.</li>
+        {% endfor %}
+      </ul>
+    </div>
   </div>
-  {% endif %}
 {% endcall %}
 {% endif %}
 

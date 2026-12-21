@@ -126,7 +126,7 @@
       <thead>
         <tr>
           {% for key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
-          {% if create_kind == 'patient' %}<th scope="col" class="row-actions">Actions</th>{% endif %}
+          {% if create_kind in ('patient', 'doctor', 'staff') %}<th scope="col" class="row-actions">Actions</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -137,7 +137,7 @@
             {% if key == 'name' %}
               <div class="cell-main">
                 <span class="avatar sm" aria-hidden="true">{{ (r[key] or r.phone or '?')[:2]|upper }}</span>
-                <a href="{{ path }}/{{ r.id }}" class="semibold">{{ r[key] or 'Unnamed' }}</a>
+                <span class="semibold">{{ r[key] or 'Unnamed' }}</span>
               </div>
             {% elif key == 'status' %}
               {% if r[key] in ('Open', 'Active', 'OPEN', 'ACTIVE') %}{{ badge(r[key], 'success') }}
@@ -151,27 +151,36 @@
             {% endif %}
           </td>
           {% endfor %}
-          {% if create_kind == 'patient' %}
+          {% if create_kind in ('patient', 'doctor', 'staff') %}
           <td data-label="Actions" class="row-actions">
             <div class="cell-actions">
-              <form method="post" action="/admin/patients/{{ r.id }}/status" class="row-status-form">
+              <a class="btn btn-sm btn-secondary" href="{{ path }}/{{ r.id }}">Edit</a>
+              {% if create_kind == 'patient' %}
+              <form method="post" action="/admin/patients/{{ r.id }}/status" class="inline"
+                    data-confirm="{{ 'Reactivate this patient account?' if r.status_key == 'BLOCKED' else 'Block this patient account? This keeps the record and disables login.' }}">
                 {{ csrf_input() }}
                 <input type="hidden" name="return_to" value="{{ ret }}">
-                <label class="sr-only" for="st-{{ r.id }}">Status for {{ r.name or r.phone }}</label>
-                <select id="st-{{ r.id }}" name="status" class="input-inline">
-                  <option value="OPEN"{% if r.status_key == "OPEN" %} selected{% endif %}>Open</option>
-                  <option value="CLOSED"{% if r.status_key == "CLOSED" %} selected{% endif %}>Closed</option>
-                  <option value="BLOCKED"{% if r.status_key == "BLOCKED" %} selected{% endif %}>Blocked</option>
-                </select>
-                <button class="btn btn-sm btn-secondary" type="submit">Set</button>
+                <input type="hidden" name="status" value="{{ 'OPEN' if r.status_key == 'BLOCKED' else 'BLOCKED' }}">
+                <button class="btn btn-sm {{ 'btn-secondary' if r.status_key == 'BLOCKED' else 'btn-danger' }}" type="submit">
+                  {{ 'Reactivate' if r.status_key == 'BLOCKED' else 'Deactivate' }}
+                </button>
               </form>
+              {% else %}
+              <form method="post" action="/admin/{{ 'doctors' if create_kind == 'doctor' else 'staff' }}/{{ r.id }}/toggle" class="inline"
+                    data-confirm="{{ 'Reactivate this account?' if r.status == 'Blocked' else 'Deactivate this account? The record and history will remain.' }}">
+                {{ csrf_input() }}
+                <button class="btn btn-sm {{ 'btn-secondary' if r.status == 'Blocked' else 'btn-danger' }}" type="submit">
+                  {{ 'Reactivate' if r.status == 'Blocked' else 'Deactivate' }}
+                </button>
+              </form>
+              {% endif %}
             </div>
           </td>
           {% endif %}
         </tr>
         {% else %}
         <tr>
-          <td class="empty-cell" colspan="{{ columns|length + (1 if create_kind == 'patient' else 0) }}">
+          <td class="empty-cell" colspan="{{ columns|length + (1 if create_kind in ('patient', 'doctor', 'staff') else 0) }}">
             <div class="empty">
               <div class="empty-icon">
                 <svg class="icon" aria-hidden="true"><use href="#i-{{ 'bed' if create_kind == 'patient' else ('stethoscope' if create_kind == 'doctor' else 'briefcase') }}"></use></svg>

@@ -1,16 +1,88 @@
 /// Auth models + state tests — REAL batch-1 API (AuthState{user,busy,error}).
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wecare_newapp/config/feature_flags.dart';
+import 'package:wecare_newapp/core/network/api_client.dart';
+import 'package:wecare_newapp/core/storage/token_storage.dart';
 import 'package:wecare_newapp/features/auth/models/auth_models.dart';
 import 'package:wecare_newapp/features/auth/providers/auth_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late http.Client originalHttpClient;
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    originalHttpClient = ApiClient.httpClient;
+  });
+
+  tearDown(() async {
+    ApiClient.httpClient = originalHttpClient;
+    await TokenStorage.clear();
+  });
+
+  group('Selected login role', () {
+    Map<String, dynamic> tokenJson(String role) => {
+          'access_token': 'test-token',
+          'token_type': 'bearer',
+          'user': {'id': 'user-1', 'phone': '9999999999', 'role': role},
+        };
+
+    test('password login does not persist a token for the other role', () async {
+      ApiClient.httpClient = MockClient((request) async => http.Response(
+            jsonEncode(tokenJson('NURSE')),
+            200,
+            headers: {'content-type': 'application/json'},
+          ));
+      final controller = AuthController();
+
+      final error = await controller.loginPassword(
+        '9999999999', 'secret', expectedRole: 'PATIENT',
+      );
+
+      expect(error, contains('not registered as a Patient'));
+      expect(await TokenStorage.token(), isNull);
+      expect(controller.state.user, isNull);
+    });
+
+    test('OTP login does not persist a token for the other role', () async {
+      ApiClient.httpClient = MockClient((request) async => http.Response(
+            jsonEncode(tokenJson('PATIENT')),
+            200,
+            headers: {'content-type': 'application/json'},
+          ));
+      final controller = AuthController();
+
+      final error = await controller.verifyOtp(
+        '9999999999', '123456', expectedRole: 'NURSE',
+      );
+
+      expect(error, contains('not registered as a Nurse'));
+      expect(await TokenStorage.token(), isNull);
+      expect(controller.state.user, isNull);
+    });
+
+    test('patient selection includes relative accounts', () async {
+      ApiClient.httpClient = MockClient((request) async => http.Response(
+            jsonEncode(tokenJson('RELATIVE')),
+            200,
+            headers: {'content-type': 'application/json'},
+          ));
+      final controller = AuthController();
+
+      final error = await controller.loginPassword(
+        '9999999999', 'secret', expectedRole: 'PATIENT',
+      );
+
+      expect(error, isNull);
+      expect(await TokenStorage.role(), 'RELATIVE');
+    });
   });
 
   group('AuthState', () {

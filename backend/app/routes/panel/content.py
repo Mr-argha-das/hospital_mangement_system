@@ -81,6 +81,9 @@ def settings_page(request: Request, user: User = Depends(module_guard)):
              "value": site.company_phone},
             {"name": "company_email", "label": "Email", "type": "email",
              "value": site.company_email},
+            {"name": "logo", "label": "Application logo", "type": "file",
+             "accept": "image/png,image/jpeg,image/webp",
+             "hint": "Upload a PNG, JPEG or WebP image (up to 3 MB)."},
         ],
         "values": {},
     }
@@ -90,6 +93,7 @@ def settings_page(request: Request, user: User = Depends(module_guard)):
             "title_text": "Site settings", "count": None,
             "columns": [], "rows": [], "form": form, "filters": None,
             "path": "/admin/settings",
+            "logo_preview": site.logo_path or None,
         },
         admin=user,
     )

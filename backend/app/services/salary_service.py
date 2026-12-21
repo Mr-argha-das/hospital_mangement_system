@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
 
-from app.models.nurse import NurseAttendance, NurseDuty, NurseSalary
+from app.models.nurse import NurseAttendance, NurseConsent, NurseDuty, NurseSalary
 from app.models.user import User
 
 
@@ -73,11 +73,23 @@ def present_days_for(nurse: User, month: str) -> int:
     return len({r.date for r in rows})
 
 
-def _latest_rate_paise(nurse: User) -> int:
-    """Nurse ki LATEST duty ka price_perday (PAISE). Agar koi duty hi nahi -> 0.
-    (OQ#5: per-day rate ka source ye decide hua.)"""
+def salary_basis(nurse: User) -> dict:
+    """Use verified monthly consent salary when present; otherwise latest daily duty rate."""
+    consent = NurseConsent.objects(nurse=nurse, admin_verified=True).first()
+    monthly_amount = int(consent.salary or 0) if consent else 0
+    if monthly_amount > 0:
+        return {"kind": "MONTHLY", "rate_paise": monthly_amount}
     duty = NurseDuty.objects(nurse=nurse).order_by("-created_at").first()
-    return int(duty.price_perday or 0) if duty else 0
+    return {"kind": "DAILY", "rate_paise": int(duty.price_perday or 0) if duty else 0}
+
+
+def monthly_salary_base(monthly_amount_paise: int, present_days: int, calendar_days: int) -> int:
+    """Prorate an agreed monthly rate by attended days in the calendar month."""
+    if calendar_days <= 0:
+        raise ValueError("calendar_days must be positive")
+    if present_days <= 0 or monthly_amount_paise <= 0:
+        return 0
+    return (int(monthly_amount_paise) * int(present_days) + calendar_days // 2) // calendar_days
 
 
 # ---------------------------------------------------------------- generate / admin
@@ -99,18 +111,22 @@ def generate_monthly(month: str) -> dict:
         if nurse is None:
             continue
         days = present_days_for(nurse, month)
-        rate = _latest_rate_paise(nurse)
+        basis = salary_basis(nurse)
+        if basis["kind"] == "MONTHLY":
+            base = monthly_salary_base(basis["rate_paise"], days, (end - start).days)
+            calc = {"base": base, "advance": 0, "deductions": 0, "bonus": 0, "net": base}
+        else:
+            calc = calculate_salary(days, basis["rate_paise"])
 
         row = NurseSalary.objects(nurse=nurse, month=month).first()
         if row is None:
-            calc = calculate_salary(days, rate)
             NurseSalary(
                 nurse=nurse, month=month, status="PENDING", **calc
             ).save()
             created += 1
         else:
             # earnings refresh — advance/deductions/status/payment nahi chhute
-            row.base = days * rate
+            row.base = calc["base"]
             row.bonus = int(row.bonus or 0)
             recompute_net(row)
             row.updated_at = utcnow()

@@ -14,7 +14,7 @@ def _patient(make_user, phone: str, status: str = "OPEN", end=None):
     return profile
 
 
-def test_closed_patient_kpi_counts_closed_status_and_elapsed_service_windows(
+def test_closed_patient_kpi_matches_explicit_patient_list_status(
     make_user, make_duty,
 ):
     today = date.today()
@@ -58,7 +58,7 @@ def test_closed_patient_kpi_counts_closed_status_and_elapsed_service_windows(
     labels = {card["label"] for card in cards}
 
     assert "Closed patients" in labels
-    assert values["closed_patients"] == "5"
+    assert values["closed_patients"] == "1"
     assert values["patients"] == "3"  # future dates + no end date, with or without duty
     assert ends_today.service_end == today
     assert no_end_date.service_end is None

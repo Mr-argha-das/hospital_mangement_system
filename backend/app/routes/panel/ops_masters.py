@@ -96,6 +96,38 @@ def equipment_page(request: Request, user: User = Depends(module_guard)):
     )
 
 
+@router_equipment.get("/equipment/assignments")
+def equipment_assignments_page(request: Request, user: User = Depends(module_guard)):
+    from app.services.panel_render import render_panel
+
+    patient_id = request.query_params.get("patient_id") or None
+    data = svc.equipment_assignment_page_data(patient_id)
+    return render_panel(request, "admin/equipment/assignments.html", data, admin=user)
+
+
+@router_equipment.post("/equipment/assign")
+async def equipment_assign(request: Request, user: User = Depends(module_guard)):
+    form = dict(await request.form())
+    result = svc.assign_equipment(user, request, form)
+    patient_id = str(form.get("patient_id") or "")
+    return _redirect(
+        "/admin/equipment/assignments" + (f"?patient_id={patient_id}" if patient_id else ""),
+        result["detail"],
+    )
+
+
+@router_equipment.post("/equipment/assignments/{assignment_id}/return")
+def equipment_return(
+    request: Request, assignment_id: str, user: User = Depends(module_guard),
+):
+    svc.return_equipment(user, request, assignment_id)
+    patient_id = request.query_params.get("patient_id") or ""
+    return _redirect(
+        "/admin/equipment/assignments" + (f"?patient_id={patient_id}" if patient_id else ""),
+        "Equipment returned",
+    )
+
+
 @router_equipment.post("/equipment/create")
 async def equipment_create(request: Request, user: User = Depends(module_guard)):
     form = dict(await request.form())

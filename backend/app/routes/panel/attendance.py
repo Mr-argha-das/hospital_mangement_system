@@ -41,12 +41,17 @@ def attendance_page(request: Request, user: User = Depends(module_guard)):
         grid = svc.month_grid(nurse, month)
         punch_rows = svc.punches(nurse, month)
         month = grid["month_str"]
+        monthly_worked_minutes = sum(row["worked_minutes"] or 0 for row in punch_rows)
+    else:
+        monthly_worked_minutes = 0
 
     ctx = {
         "nurses": svc.nurse_choices(),
         "nurse": nurse,
         "grid": grid,
         "punch_rows": punch_rows,
+        "monthly_worked_minutes": monthly_worked_minutes,
+        "monthly_worked_label": svc.worked_time_label(monthly_worked_minutes),
         "month": month or "",
     }
     return render_panel(request, "admin/attendance/grid.html", ctx, admin=user)

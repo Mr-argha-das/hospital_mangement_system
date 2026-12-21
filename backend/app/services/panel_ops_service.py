@@ -403,3 +403,142 @@ def complete_visit(admin: User, request: Request, visit_id: str):
               target_id=str(v.id),
               summary=f"{v.doctor.phone} -> {v.patient.name or v.patient.user.phone}")
     return v
+
+
+# ---------------------------------------------------------------- equipment assignments
+
+def equipment_assignment_page_data(patient_id: str | None = None) -> dict:
+    from bson import ObjectId
+    from bson.errors import InvalidId
+    from mongoengine import Q
+
+    from app.models.nurse import utcnow as nurse_utcnow
+    from app.models.ops import Equipment, EquipmentAssignment
+    from app.models.patient import PatientProfile
+
+    today = nurse_utcnow().date()
+    patients = list(
+        PatientProfile.objects(Q(status="OPEN") | Q(status__exists=False))
+        .order_by("name").limit(500)
+    )
+    selected_patient = None
+    if patient_id:
+        try:
+            selected_patient = PatientProfile.objects(id=ObjectId(patient_id)).first()
+        except (InvalidId, TypeError):
+            selected_patient = None
+        if selected_patient is None:
+            raise HTTPException(status_code=404, detail="Patient not found")
+
+    assignments = EquipmentAssignment.objects()
+    if selected_patient:
+        assignments = assignments.filter(patient=selected_patient)
+    rows = []
+    for assignment in assignments.order_by("-assigned_at").limit(300):
+        rows.append({
+            "id": str(assignment.id),
+            "equipment_id": str(assignment.equipment.id),
+            "equipment": assignment.equipment.name,
+            "asset_tag": assignment.equipment.asset_tag or "—",
+            "patient_id": str(assignment.patient.id),
+            "patient": assignment.patient.name or assignment.patient.user.phone,
+            "assigned_at": assignment.assigned_at,
+            "returned_at": assignment.returned_at,
+            "active": assignment.returned_at is None,
+        "patient_status": assignment.patient.status or "OPEN",
+        })
+
+    return {
+        "rows": rows,
+        "patients": patients,
+        "selected_patient": selected_patient,
+        "available_equipment": list(
+            Equipment.objects(status="AVAILABLE").order_by("name").limit(500)
+        ),
+        "today": today,
+    }
+
+
+def assign_equipment(admin: User, request: Request, form: dict) -> dict:
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    from app.models.nurse import utcnow as nurse_utcnow
+    from app.models.ops import Equipment, EquipmentAssignment
+    from app.models.patient import PatientProfile
+
+    try:
+        equipment = Equipment.objects(id=ObjectId(str(form.get("equipment_id") or ""))).first()
+        patient = PatientProfile.objects(id=ObjectId(str(form.get("patient_id") or ""))).first()
+    except (InvalidId, TypeError):
+        equipment = patient = None
+    if equipment is None:
+        raise HTTPException(status_code=404, detail="Equipment not found")
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    if (patient.status or "OPEN") != "OPEN":
+        raise HTTPException(status_code=400, detail="Equipment can only be assigned to an open patient")
+    if equipment.status != "AVAILABLE":
+        raise HTTPException(status_code=409, detail="Equipment is not available")
+    active = EquipmentAssignment.objects(equipment=equipment, returned_at=None).first()
+    if active is not None:
+        raise HTTPException(status_code=409, detail="Equipment already has an active assignment")
+
+    assignment = EquipmentAssignment(
+        equipment=equipment,
+        patient=patient,
+        assigned_at=nurse_utcnow(),
+        assigned_by=admin,
+    ).save()
+    equipment.status = "IN_USE"
+    equipment.save()
+    log_audit(
+        request, admin, action="assign", module="equipment",
+        target_id=str(assignment.id),
+        summary=f"Equipment {equipment.asset_tag or equipment.name} assigned to patient {patient.user.phone}",
+    )
+    return {"detail": "Equipment assigned", "assignment_id": str(assignment.id)}
+
+
+def return_equipment(admin: User, request: Request, assignment_id: str) -> dict:
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    from app.models.nurse import utcnow as nurse_utcnow
+    from app.models.ops import EquipmentAssignment
+
+    try:
+        assignment = EquipmentAssignment.objects(id=ObjectId(assignment_id)).first()
+    except (InvalidId, TypeError):
+        assignment = None
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Equipment assignment not found")
+    if assignment.returned_at is not None:
+        raise HTTPException(status_code=409, detail="Equipment was already returned")
+    assignment.returned_at = nurse_utcnow()
+    assignment.returned_by = admin
+    assignment.save()
+    assignment.equipment.status = "AVAILABLE"
+    assignment.equipment.save()
+    log_audit(
+        request, admin, action="return", module="equipment",
+        target_id=str(assignment.id),
+        summary=f"Equipment {assignment.equipment.asset_tag or assignment.equipment.name} returned by patient {assignment.patient.user.phone}",
+    )
+    return {"detail": "Equipment returned"}
+
+
+def equipment_assignments_for_patient(patient) -> list[dict]:
+    from app.models.ops import EquipmentAssignment
+
+    return [
+        {
+            "equipment": a.equipment.name,
+            "asset_tag": a.equipment.asset_tag or "—",
+            "assigned_at": a.assigned_at,
+            "returned_at": a.returned_at,
+            "status": "Assigned" if a.returned_at is None else "Returned",
+        }
+        for a in EquipmentAssignment.objects(patient=patient)
+        .order_by("-assigned_at").limit(100)
+    ]

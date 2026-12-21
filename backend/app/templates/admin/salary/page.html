@@ -49,8 +49,9 @@
     <div class="notice notice-info">
       <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
       <div class="notice-body">
-        <code>net = present_days × rate − advance − deductions + bonus</code>
-        <div class="xsmall muted mt-2">Adjust deductions and bonuses per nurse below, then mark the salary as paid.</div>
+        <div>Daily: present days × latest duty rate. Verified monthly consent: monthly salary × present days ÷ calendar days.</div>
+        <code>net = base − advance − deductions + bonus</code>
+        <div class="xsmall muted mt-2">Only recorded attendance days are paid. Advances remain recorded and are subtracted from net pay.</div>
       </div>
     </div>
   </div>
@@ -76,6 +77,8 @@
       <thead>
         <tr>
           <th scope="col">Nurse</th>
+          <th scope="col">Basis</th>
+          <th scope="col">Present days</th>
           <th scope="col" class="amount">Base (₹)</th>
           <th scope="col" class="amount">Advance (₹)</th>
           <th scope="col" class="amount">Deductions (₹)</th>
@@ -92,6 +95,8 @@
           <td data-label="Nurse">
             <a href="/admin/salary/payslip?nurse_id={{ r.nurse_id }}&month={{ month }}" title="Download payslip PDF">{{ r.nurse }}</a>
           </td>
+          <td data-label="Basis">{{ 'Monthly' if r.pay_basis == 'MONTHLY' else 'Per day' }}</td>
+          <td data-label="Present days">{{ r.present_days }}</td>
           <td data-label="Base (₹)" class="amount">{{ "%.2f"|format(r.base) }}</td>
           <td data-label="Advance (₹)" class="amount">{{ "%.2f"|format(r.advance) }}</td>
           <td data-label="Deductions (₹)" class="amount">{{ "%.2f"|format(r.deductions) }}</td>
@@ -116,7 +121,7 @@
                 <label class="sr-only" for="bon-{{ r.id }}">Bonus ₹ for {{ r.nurse }}</label>
                 <input class="input-inline" id="bon-{{ r.id }}" name="bonus" type="number"
                        step="0.01" min="0" value="{{ r.bonus }}" placeholder="Bonus">
-                <button class="btn btn-sm btn-ghost" type="submit">Adjust</button>
+                <button class="btn btn-sm btn-secondary" type="submit">Save adjustment</button>
               </form>
 
               {% if r.advance_pending %}

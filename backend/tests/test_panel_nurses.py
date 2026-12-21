@@ -121,6 +121,23 @@ def test_approve_changes_status_and_writes_audit(client):
     assert "docs verified" in audit.summary
 
 
+def test_nurse_profile_edit_updates_role_and_audit(client):
+    csrf = _auth(client)
+    user, profile = _make_nurse_row("9812345001", name="Nurse Before", status="APPROVED")
+    page = client.get(f"/admin/nurses/{user.id}")
+    assert page.status_code == 200 and "Profile details" in page.text
+    response = client.post(
+        f"/admin/nurses/{user.id}/update",
+        data={"_csrf": csrf, "name": "Nurse After", "phone": "9812345002", "care_role": "CARETAKER"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302, response.text
+    user.reload(); profile.reload()
+    assert user.name == "Nurse After" and user.phone == "9812345002"
+    assert profile.nurse_type == "CARETAKER"
+    assert AdminAuditLog.objects(action="update", module="nurses", target_id=str(user.id)).count() == 1
+
+
 def test_reject_requires_reason(client):
     csrf = _auth(client)
     user, _ = _make_nurse_row("9812345679", status="PENDING")

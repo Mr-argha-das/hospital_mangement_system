@@ -27,7 +27,7 @@
     </div>
     {% if create_path %}
     <div class="page-actions">
-      <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse">
+      <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse" aria-expanded="false" aria-controls="create-nurse">
         <svg class="icon" aria-hidden="true"><use href="#i-user-plus"></use></svg>{{ create_label }}
       </button>
     </div>
@@ -163,7 +163,7 @@
               {% else %}
               <p>Nurses will appear here once they register or you add them.</p>
               {% if create_path %}
-              <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse">{{ create_label }}</button>
+              <button class="btn btn-primary" type="button" data-panel-toggle="create-nurse" aria-expanded="false" aria-controls="create-nurse">{{ create_label }}</button>
               {% endif %}
               {% endif %}
             </div>

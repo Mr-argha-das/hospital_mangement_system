@@ -14,7 +14,7 @@
     <p class="page-desc">Generate patient bills, finalise drafts and record payments.</p>
   </div>
   <div class="page-actions">
-    <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill">
+    <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill" aria-expanded="false" aria-controls="generate-bill">
       <svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>Generate bill
     </button>
   </div>
@@ -174,7 +174,7 @@
               <a class="btn btn-secondary" href="/admin/billing">Clear filters</a>
               {% else %}
               <p>Generate your first bill to see it listed here.</p>
-              <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill">Generate bill</button>
+              <button class="btn btn-primary" type="button" data-panel-toggle="generate-bill" aria-expanded="false" aria-controls="generate-bill">Generate bill</button>
               {% endif %}
             </div>
           </td>

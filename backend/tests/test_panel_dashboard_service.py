@@ -1,0 +1,56 @@
+"""Dashboard patient KPIs use the patient lifecycle and service-window rules."""
+from datetime import date, datetime, timedelta
+
+from app.models.patient import PatientProfile
+from app.models.user import Role, User
+from app.services.panel_dashboard_service import kpi_cards, parse_range
+
+
+def _patient(make_user, phone: str, status: str = "OPEN", end=None):
+    user = make_user(Role.PATIENT, phone, name=f"Patient {phone}")
+    profile = PatientProfile(
+        user=user, name=user.name, status=status, service_end=end,
+    ).save()
+    return profile
+
+
+def test_closed_patient_kpi_counts_closed_status_and_elapsed_service_windows(
+    make_user, make_duty,
+):
+    today = date.today()
+    admin = User.objects(role=Role.ADMIN).first()
+    nurse = make_user(Role.NURSE, "9899000001", name="Dashboard nurse")
+
+    explicitly_closed = _patient(make_user, "9899000002", status="CLOSED")
+    ended_yesterday = _patient(
+        make_user, "9899000003", end=today - timedelta(days=1),
+    )
+    ends_today = _patient(make_user, "9899000004", end=today)
+    ends_tomorrow = _patient(
+        make_user, "9899000005", end=today + timedelta(days=1),
+    )
+    blocked_but_ended = _patient(
+        make_user, "9899000006", status="BLOCKED", end=today - timedelta(days=1),
+    )
+    legacy_missing_status = _patient(
+        make_user, "9899000007", end=today - timedelta(days=1),
+    )
+    # Simulate an imported legacy row where the lifecycle field was never stored.
+    PatientProfile._get_collection().update_one(
+        {"_id": legacy_missing_status.id}, {"$unset": {"status": ""}},
+    )
+
+    # Ended duty patient must not remain in the under-care KPI; a future
+    # service end remains active. Explicit CLOSED also stays excluded.
+    make_duty(nurse, ended_yesterday)
+    make_duty(nurse, ends_tomorrow)
+    make_duty(nurse, explicitly_closed)
+
+    cards = kpi_cards(admin, parse_range("today"), False)
+    values = {card["key"]: card["value"] for card in cards}
+    labels = {card["label"] for card in cards}
+
+    assert "Closed patients" in labels
+    assert values["closed_patients"] == "5"
+    assert values["patients"] == "1"
+    assert ends_today.service_end == today

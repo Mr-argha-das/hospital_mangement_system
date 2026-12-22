@@ -6,9 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wecare_newapp/core/app_build_info.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/auth/providers/auth_provider.dart';
-import 'package:wecare_newapp/features/auth/services/auth_service.dart';
-import 'package:wecare_newapp/features/auth/models/auth_models.dart';
-import 'package:wecare_newapp/config/api.dart';
 import 'package:wecare_newapp/routes/nav.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -22,23 +19,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   String? _error;
-  late final Future<PublicSettings?> _settingsFuture;
   bool _busy = false;
   bool _obscure = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _settingsFuture = _loadSettings();
-  }
-
-  Future<PublicSettings?> _loadSettings() async {
-    try {
-      return await AuthService().publicSettings();
-    } catch (_) {
-      return null;
-    }
-  }
 
   @override
   void dispose() {
@@ -106,45 +88,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FutureBuilder<PublicSettings?>(
-                    future: _settingsFuture,
-                    builder: (context, snapshot) {
-                      final settings = snapshot.data;
-                      final logoPath = settings?.logoUrl;
-                      final logoUri = logoPath == null || logoPath.isEmpty
-                          ? null
-                          : Uri.parse(kApiBaseUrl).resolve(logoPath);
-                      return Column(
-                        children: [
-                          SizedBox(
-                            width: 340,
-                            height: 188,
-                            child: logoUri == null
-                                ? Image.asset(
-                                    'assets/branding/wecare_logo.jpg',
-                                    fit: BoxFit.contain,
-                                  )
-                                : Image.network(
-                                    logoUri.toString(),
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => Image.asset(
-                                      'assets/branding/wecare_logo.jpg',
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
-                          ),
-                          if (logoUri != null) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              settings?.companyName ?? 'WeCare',
-                              textAlign: TextAlign.center,
-                              style: text.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
+                  Image.asset(
+                    'assets/branding/wecare_logo.jpg',
+                    width: 340,
+                    height: 188,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'WeCare Home Healthcare Services',
                   ),
                   const SizedBox(height: 4),
                   Text('Sign in with your account',

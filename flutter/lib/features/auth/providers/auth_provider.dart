@@ -25,6 +25,24 @@ class AuthController extends StateNotifier<AuthState> {
 
   final _svc = AuthService();
 
+  String? _roleMismatch(TokenResponse token, String? expectedRole) {
+    if (expectedRole == null || expectedRole.isEmpty) return null;
+    final expected = expectedRole.toUpperCase();
+    final actual = token.user.role.toUpperCase();
+    if (actual == expected || (expected == 'PATIENT' && actual == 'RELATIVE')) {
+      return null;
+    }
+    final label = switch (expected) {
+      'PATIENT' => 'Patient',
+      'NURSE' => 'Nurse',
+      'DOCTOR' => 'Doctor',
+      'STAFF' => 'Staff',
+      'RELATIVE' => 'Relative',
+      _ => expectedRole,
+    };
+    return 'This account is not registered as a $label';
+  }
+
   Future<void> _persist(TokenResponse t) async {
     await TokenStorage.saveSession(
       token: t.accessToken,
@@ -46,10 +64,19 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<String?> verifyOtp(String phone, String otp) async {
+  Future<String?> verifyOtp(
+    String phone,
+    String otp, {
+    String? expectedRole,
+  }) async {
     state = state.copyWith(busy: true, error: null);
     try {
       final t = await _svc.verifyOtp(phone, otp);
+      final roleError = _roleMismatch(t, expectedRole);
+      if (roleError != null) {
+        state = state.copyWith(busy: false, error: roleError);
+        return roleError;
+      }
       await _persist(t);
       return null;
     } on ApiError catch (e) {
@@ -58,10 +85,19 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<String?> loginPassword(String phone, String password) async {
+  Future<String?> loginPassword(
+    String phone,
+    String password, {
+    String? expectedRole,
+  }) async {
     state = state.copyWith(busy: true, error: null);
     try {
       final t = await _svc.loginPassword(phone, password);
+      final roleError = _roleMismatch(t, expectedRole);
+      if (roleError != null) {
+        state = state.copyWith(busy: false, error: roleError);
+        return roleError;
+      }
       await _persist(t);
       return null;
     } on ApiError catch (e) {

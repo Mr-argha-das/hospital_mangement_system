@@ -22,6 +22,9 @@ def test_closed_patient_kpi_matches_explicit_patient_list_status(
     nurse = make_user(Role.NURSE, "9899000001", name="Dashboard nurse")
 
     explicitly_closed = _patient(make_user, "9899000002", status="CLOSED")
+    archived_closed = _patient(make_user, "9899000011", status="CLOSED")
+    archived_closed.is_archived = True
+    archived_closed.save()
     ended_yesterday = _patient(
         make_user, "9899000003", end=today - timedelta(days=1),
     )

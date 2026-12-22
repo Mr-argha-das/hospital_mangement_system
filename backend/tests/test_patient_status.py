@@ -114,13 +114,13 @@ def test_list_tabs_counts_and_filter(client):
     assert page.status_code == 200
     # tabs with live counts (seeded 3 + pehle se bane patients nahi —
     # counts exact nahi, tab presence + format pin karte hain)
-    for pin in ("All (", "Open (", "Closed (", "Blocked (",
+    for pin in ("All (", "Active (", "Closed (", "Blocked (",
                 "?status=OPEN", "?status=CLOSED", "?status=BLOCKED"):
         assert pin in page.text, pin
     # status labels row par
-    assert "Open" in page.text and "Closed" in page.text and "Blocked" in page.text
-    # inline status change form present
-    assert "/status" in page.text and 'name="status"' in page.text
+    assert "Active" in page.text and "Closed" in page.text and "Blocked" in page.text
+    # reversible archive action is separate from case-status changes
+    assert "/toggle" in page.text and "Archive" in page.text
 
     # filter: CLOSED tab sirf closed patient dikhata hai
     f = client.get("/admin/patients", params={"status": "CLOSED"})
@@ -140,24 +140,48 @@ def test_list_tabs_counts_and_filter(client):
     assert "Legacy NoStatus" in client.get("/admin/patients").text
 
 
-def test_toggle_syncs_tri_state(client):
-    """Purana /toggle endpoint ab status field ko sync rakhta hai."""
+def test_archive_toggle_preserves_case_status(client):
+    """Soft archive disables login without changing OPEN/CLOSED/BLOCKED case status."""
     csrf = _auth(client)
     u, p = _patient("8866000021", "Toggle Sync")
 
-    # deactivate -> BLOCKED
+    # archive disables account but leaves case OPEN
     client.post(f"/admin/patients/{u.id}/toggle", data={"_csrf": csrf},
                 follow_redirects=False)
-    u.reload()
-    p.reload()
-    assert u.is_active is False and p.status == "BLOCKED"
+    u.reload(); p.reload()
+    assert u.is_active is False and p.is_archived is True and p.status == "OPEN"
 
-    # activate -> OPEN
+    # restore account keeps case OPEN
     client.post(f"/admin/patients/{u.id}/toggle", data={"_csrf": csrf},
                 follow_redirects=False)
-    u.reload()
-    p.reload()
-    assert u.is_active is True and p.status == "OPEN"
+    u.reload(); p.reload()
+    assert u.is_active is True and p.is_archived is False and p.status == "OPEN"
+
+
+def test_archived_view_is_separate_and_restore_preserves_closed_case(client):
+    csrf = _auth(client)
+    user, profile = _patient("8866000022", "Closed archived", status="CLOSED")
+    response = client.post(
+        f"/admin/patients/{user.id}/toggle",
+        data={"_csrf": csrf, "return_to": "/admin/patients?archived=1"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert response.headers["location"] == "/admin/patients?archived=1"
+    user.reload(); profile.reload()
+    assert user.is_active is False and profile.status == "CLOSED" and profile.is_archived
+    assert user.phone not in client.get("/admin/patients?status=CLOSED").text
+    archived = client.get("/admin/patients?archived=1")
+    assert archived.status_code == 200 and user.phone in archived.text
+    assert "Archived" in archived.text and "Restore" in archived.text
+
+    client.post(
+        f"/admin/patients/{user.id}/toggle",
+        data={"_csrf": csrf, "return_to": "/admin/patients?archived=1"},
+        follow_redirects=False,
+    )
+    user.reload(); profile.reload()
+    assert user.is_active is True and profile.status == "CLOSED" and not profile.is_archived
 
 
 def test_status_change_requires_csrf_and_permission(client, make_user):

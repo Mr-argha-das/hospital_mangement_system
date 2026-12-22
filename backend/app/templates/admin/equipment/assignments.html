@@ -7,7 +7,7 @@
 <div class="page-header">
   <div>
     <h2>Equipment assignments</h2>
-    <p class="page-desc">Assign available equipment to open patient cases and keep a return history.</p>
+    <p class="page-desc">Assign available equipment to active patient cases with a dated daily or monthly charge.</p>
   </div>
   <div class="page-actions">
     <a class="btn btn-secondary" href="/admin/equipment">Equipment list</a>
@@ -15,7 +15,7 @@
 </div>
 
 <div class="card section">
-  <div class="card-head"><div><div class="card-title">Assign equipment</div><div class="card-sub">Assign one available item to an open patient.</div></div></div>
+  <div class="card-head"><div><div class="card-title">Assign equipment</div><div class="card-sub">Enter the charge rate and inclusive start/end dates. Partial months are prorated by calendar days.</div></div></div>
   <form method="post" action="/admin/equipment/assign">
     {{ csrf_input() }}
     <div class="form-grid">
@@ -30,13 +30,35 @@
       <div class="field">
         <label for="patient-id">Patient<span class="req" aria-hidden="true">*</span></label>
         <select id="patient-id" name="patient_id" required>
-          <option value="">Choose an open patient…</option>
+          <option value="">Choose an active patient…</option>
           {% for patient in patients %}<option value="{{ patient.id }}"{% if selected_patient and patient.id == selected_patient.id %} selected{% endif %}>{{ patient.name or patient.user.phone }} — {{ patient.user.phone }}</option>{% endfor %}
         </select>
       </div>
+      <div class="field">
+        <label for="equipment-rate">Custom rate (₹)<span class="req" aria-hidden="true">*</span></label>
+        <input id="equipment-rate" name="rate" type="number" min="0" step="0.01" inputmode="decimal" required placeholder="e.g. 250.00">
+      </div>
+      <div class="field">
+        <label for="billing-basis">Charge basis<span class="req" aria-hidden="true">*</span></label>
+        <select id="billing-basis" name="billing_basis" required>
+          <option value="DAY">Per day</option>
+          <option value="MONTH">Per month</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="equipment-start">Start date<span class="req" aria-hidden="true">*</span></label>
+        <input id="equipment-start" name="start_date" type="date" required>
+      </div>
+      <div class="field">
+        <label for="equipment-end">End date<span class="req" aria-hidden="true">*</span></label>
+        <input id="equipment-end" name="end_date" type="date" required>
+      </div>
+    </div>
+    <div class="notice notice-info mt-3" data-equipment-total>
+      <div class="notice-body"><strong>Estimated total:</strong> <output id="equipment-total-preview">Enter a rate and date range.</output></div>
     </div>
     <div class="form-actions">
-      <span class="hint">Assignments remain in history when equipment is returned.</span>
+      <span class="hint">The rate and calculated total are saved with this assignment; return history is retained.</span>
       <button class="btn btn-primary" type="submit"{% if not available_equipment or not patients %} disabled{% endif %}>Assign equipment</button>
     </div>
   </form>
@@ -49,20 +71,25 @@
       <label class="sr-only" for="assignment-patient">Filter by patient</label>
       <select id="assignment-patient" name="patient_id" class="input-inline">
         <option value="">All patients</option>
-        {% for patient in patients %}<option value="{{ patient.id }}"{% if selected_patient and patient.id == selected_patient.id %} selected{% endif %}>{{ patient.name or patient.user.phone }}</option>{% endfor %}
+        {% for patient in filter_patients %}<option value="{{ patient.id }}"{% if selected_patient and patient.id == selected_patient.id %} selected{% endif %}>{{ patient.name or patient.user.phone }}{% if patient.is_archived %} · archived{% endif %}</option>{% endfor %}
       </select>
       <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
     </form>
   </div>
   <div class="table-wrap" data-responsive>
     <table class="data-table">
-      <thead><tr><th>Equipment</th><th>Asset tag</th><th>Patient</th><th>Assigned</th><th>Returned</th><th>Status</th><th class="row-actions">Actions</th></tr></thead>
+      <thead><tr><th>Equipment</th><th>Asset tag</th><th>Patient</th><th>Rate</th><th>Basis</th><th>Start</th><th>End</th><th>Total</th><th>Assigned</th><th>Returned</th><th>Status</th><th class="row-actions">Actions</th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
           <td data-label="Equipment">{{ row.equipment }}</td>
           <td data-label="Asset tag">{{ row.asset_tag }}</td>
           <td data-label="Patient"><a href="/admin/patients/{{ row.patient_id }}">{{ row.patient }}</a></td>
+          <td data-label="Rate" class="amount">₹{{ '%.2f'|format(row.rate) }}</td>
+          <td data-label="Basis">{{ 'Per month' if row.billing_basis == 'MONTH' else 'Per day' }}</td>
+          <td data-label="Start" class="nowrap">{{ row.start_date.strftime('%Y-%m-%d') if row.start_date else '—' }}</td>
+          <td data-label="End" class="nowrap">{{ row.end_date.strftime('%Y-%m-%d') if row.end_date else '—' }}</td>
+          <td data-label="Total" class="amount"><strong>₹{{ '%.2f'|format(row.total_amount) }}</strong></td>
           <td data-label="Assigned" class="nowrap">{{ row.assigned_at.strftime('%Y-%m-%d %H:%M') if row.assigned_at else '—' }}</td>
           <td data-label="Returned" class="nowrap">{{ row.returned_at.strftime('%Y-%m-%d %H:%M') if row.returned_at else '—' }}</td>
           <td data-label="Status">{{ badge('Assigned' if row.active else 'Returned', 'info' if row.active else 'neutral') }}</td>
@@ -77,7 +104,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td class="empty-cell" colspan="7"><div class="empty"><h3>No equipment assignments</h3><p>Assign an available item to begin the history.</p></div></td></tr>
+        <tr><td class="empty-cell" colspan="12"><div class="empty"><h3>No equipment assignments</h3><p>Assign an available item to begin the history.</p></div></td></tr>
         {% endfor %}
       </tbody>
     </table>

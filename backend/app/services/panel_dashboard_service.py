@@ -122,9 +122,11 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     ).count()
     # Match the patient list's tri-state status filter. Legacy missing status
     # is OPEN, and an expired service window is displayed separately as derived.
-    closed_patients = PatientProfile.objects(status="CLOSED").count()
+    visible_patients = Q(is_archived=False) | Q(is_archived__exists=False)
+    closed_patients = PatientProfile.objects(visible_patients & Q(status="CLOSED")).count()
     patients_under_care = PatientProfile.objects(
-        (Q(status="OPEN") | Q(status__exists=False))
+        visible_patients
+        & (Q(status="OPEN") | Q(status__exists=False))
         & (
             Q(service_end__gt=today)
             | Q(service_end__exists=False)

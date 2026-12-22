@@ -249,4 +249,50 @@
     }
   });
   applyTheme(currentTheme()); // aria-labels sync (page load par)
+
+  /* ---- equipment assignment charge preview ----------------------------- */
+  var rateInput = document.getElementById("equipment-rate");
+  var basisInput = document.getElementById("billing-basis");
+  var startInput = document.getElementById("equipment-start");
+  var endInput = document.getElementById("equipment-end");
+  var totalOutput = document.getElementById("equipment-total-preview");
+  function updateEquipmentTotal() {
+    if (!rateInput || !basisInput || !startInput || !endInput || !totalOutput) return;
+    var rate = Number(rateInput.value);
+    if (!Number.isFinite(rate) || rate < 0 || !startInput.value || !endInput.value) {
+      totalOutput.textContent = "Enter a rate and date range.";
+      return;
+    }
+    var start = new Date(startInput.value + "T00:00:00Z");
+    var end = new Date(endInput.value + "T00:00:00Z");
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      totalOutput.textContent = "End date must be on or after start date.";
+      return;
+    }
+    var total;
+    if (basisInput.value === "DAY") {
+      total = rate * (Math.round((end - start) / 86400000) + 1);
+    } else {
+      total = 0;
+      var cursor = new Date(start.getTime());
+      while (cursor <= end) {
+        var year = cursor.getUTCFullYear();
+        var month = cursor.getUTCMonth();
+        var daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        var monthEnd = new Date(Date.UTC(year, month, daysInMonth));
+        var activeEnd = monthEnd < end ? monthEnd : end;
+        var activeDays = Math.round((activeEnd - cursor) / 86400000) + 1;
+        total += rate * activeDays / daysInMonth;
+        cursor = new Date(Date.UTC(year, month + 1, 1));
+      }
+    }
+    totalOutput.textContent = new Intl.NumberFormat("en-IN", {
+      style: "currency", currency: "INR", minimumFractionDigits: 2,
+    }).format(total);
+  }
+  [rateInput, basisInput, startInput, endInput].forEach(function (el) {
+    if (el) el.addEventListener("input", updateEquipmentTotal);
+    if (el) el.addEventListener("change", updateEquipmentTotal);
+  });
+  updateEquipmentTotal();
 })();

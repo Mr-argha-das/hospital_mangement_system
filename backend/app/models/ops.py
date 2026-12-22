@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 
 from mongoengine import (
     BooleanField,
+    DateField,
     DateTimeField,
     DictField,
     Document,
     FloatField,
+    IntField,
     ReferenceField,
     StringField,
 )
@@ -82,6 +84,13 @@ class EquipmentAssignment(Document):
     returned_at = DateTimeField(null=True)
     assigned_by = ReferenceField(User, null=True)
     returned_by = ReferenceField(User, null=True)
+    # The rate and term are captured per assignment so later master-data edits
+    # cannot change historical patient charges. Amounts are stored in paise.
+    rate_paise = IntField(default=0)
+    billing_basis = StringField(default="DAY", choices=["DAY", "MONTH"])
+    start_date = DateField(null=True)
+    end_date = DateField(null=True)
+    total_amount_paise = IntField(default=0)
 
     meta = {
         "collection": "equipment_assignments",

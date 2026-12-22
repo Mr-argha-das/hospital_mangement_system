@@ -92,9 +92,16 @@ def _float_or_none(value: str | None) -> float | None:
 
 
 # ================================================================ patients
-def _patient_base(q: str | None = None, status: str | None = None):
-    """Shared query: search + tri-state status filter (missing field = OPEN)."""
+def _patient_base(
+    q: str | None = None, status: str | None = None, archived: bool = False,
+):
+    """Patient search, lifecycle status, and separate reversible archive filter."""
     base = PatientProfile.objects
+    if archived:
+        base = base.filter(is_archived=True)
+    else:
+        # Legacy rows do not have is_archived and are treated as visible records.
+        base = base.filter(Q(is_archived=False) | Q(is_archived__exists=False))
     if q:
         users = User.objects(role=Role.PATIENT).filter(
             Q(phone__icontains=q) | Q(name__icontains=q)
@@ -113,9 +120,10 @@ def _patient_base(q: str | None = None, status: str | None = None):
 
 def list_patients(
     q: str | None, page: int, page_size: int, status: str | None = None,
+    archived: bool = False,
 ) -> tuple[list[dict], int]:
     page, page_size = _page_args(page, page_size)
-    base = _patient_base(q, status)
+    base = _patient_base(q, status, archived=archived)
     total = base.count()
     from datetime import date as _date
     today = _date.today()
@@ -141,8 +149,9 @@ def list_patients(
                 "phone": u.phone,
                 "age": p.age if p.age is not None else "—",
                 "gender": p.gender or "—",
-                "status": PATIENT_STATUS_LABELS.get(key, "Open"),
+                "status": "Archived" if p.is_archived else PATIENT_STATUS_LABELS.get(key, "Active"),
                 "status_key": key,
+                "is_archived": bool(p.is_archived),
                 "service_start": start_txt,
                 "service_end": end_txt,
                 "created": p.created_at.strftime("%Y-%m-%d") if p.created_at else "",
@@ -152,10 +161,11 @@ def list_patients(
 
 
 def patient_status_counts(q: str | None = None) -> dict:
-    """Tabs ke liye counts: all + OPEN/CLOSED/BLOCKED (q filter ke saath)."""
+    """Counts for visible lifecycle tabs plus the reversible archive view."""
     counts = {"all": _patient_base(q).count()}
     for key in PATIENT_STATUSES:
         counts[key] = _patient_base(q, key).count()
+    counts["archived"] = _patient_base(q, archived=True).count()
     return counts
 
 
@@ -211,7 +221,7 @@ def set_patient_status(admin: User, request: Request, patient_id: str, status: s
     profile.updated_at = patient_utcnow()
     profile.save()
     user = profile.user
-    should_active = status != "BLOCKED"
+    should_active = status != "BLOCKED" and not profile.is_archived
     if user.is_active != should_active:
         user.is_active = should_active
         user.save()
@@ -222,26 +232,32 @@ def set_patient_status(admin: User, request: Request, patient_id: str, status: s
 
 
 def toggle_patient(admin: User, request: Request, patient_id: str) -> dict:
-    """Soft deactivate/activate (hard delete NAHI). Status field ko sync
-    rakhta hai: deactivate -> BLOCKED, activate -> OPEN."""
+    """Reversible soft archive. The case lifecycle status is left untouched."""
     profile = _patient_profile_or_404(patient_id)
     user = profile.user
-    user.is_active = not user.is_active
-    user.save()
-    profile.status = "OPEN" if user.is_active else "BLOCKED"
+    profile.is_archived = not bool(profile.is_archived)
     profile.updated_at = patient_utcnow()
+    user.is_active = not profile.is_archived and profile.status != "BLOCKED"
     profile.save()
-    action = "activate" if user.is_active else "deactivate"
-    log_audit(request, admin, action=action, module="patients",
-              target_id=str(user.id),
-              summary=f"Patient {user.phone} {'active' if user.is_active else 'inactive'}")
-    return {"detail": f"Patient {'activated' if user.is_active else 'deactivated'}",
-            "is_active": user.is_active}
+    user.save()
+    action = "archive" if profile.is_archived else "restore"
+    log_audit(
+        request, admin, action=action, module="patients",
+        target_id=str(profile.id),
+        summary=f"Patient {user.phone} {'archived' if profile.is_archived else 'restored'}; case status remains {profile.status or 'OPEN'}",
+    )
+    return {
+        "detail": f"Patient {'archived' if profile.is_archived else 'restored'}",
+        "is_active": user.is_active,
+        "is_archived": profile.is_archived,
+    }
 
 
 def assign_doctor(admin: User, request: Request, patient_id: str, form: dict) -> dict:
     """Patient par ACTIVE DoctorVisit link (doctor ki 'my-patients')."""
     profile = _patient_profile_or_404(patient_id)
+    if profile.is_archived:
+        raise HTTPException(status_code=400, detail="Archived patient cannot receive a doctor assignment")
     doctor_id = str(form.get("doctor_id") or "").strip()
     doctor = _user_or_404(doctor_id, Role.DOCTOR) if doctor_id else None
     if doctor is None:

@@ -9,6 +9,7 @@ from mongoengine import (
     Document,
     EmbeddedDocument,
     EmbeddedDocumentField,
+    BooleanField,
     FloatField,
     ListField,
     ReferenceField,
@@ -23,11 +24,11 @@ from app.models.user import User
 RELATIVE_PERMISSIONS = ["profile", "vitals", "notes", "medications", "documents"]
 
 # Patient lifecycle status (admin tri-state list + status change):
-#   OPEN   = active case, login enabled
+#   OPEN   = active case (shown as Active in admin), login enabled
 #   CLOSED = case band / discharged (login rehta hai)
 #   BLOCKED = login disabled (user.is_active False ke saath sync)
 PATIENT_STATUSES = ["OPEN", "CLOSED", "BLOCKED"]
-PATIENT_STATUS_LABELS = {"OPEN": "Open", "CLOSED": "Closed", "BLOCKED": "Blocked"}
+PATIENT_STATUS_LABELS = {"OPEN": "Active", "CLOSED": "Closed", "BLOCKED": "Blocked"}
 
 
 def utcnow() -> datetime:
@@ -54,6 +55,8 @@ class PatientProfile(LegacyImport):
     documents = ListField(EmbeddedDocumentField(PatientDocument), default=list)
     # Purane docs mein field missing -> default OPEN (read + filter dono par)
     status = StringField(default="OPEN", choices=PATIENT_STATUSES)
+    # Soft archive is separate from case lifecycle status (OPEN/CLOSED/BLOCKED).
+    is_archived = BooleanField(default=False)
     # Data Import: service window (workbook se) — status yahin se DERIVE
     # hota hai (service_end <= aaj => CLOSED), duplicate flag NAHI.
     service_start = DateField(null=True)

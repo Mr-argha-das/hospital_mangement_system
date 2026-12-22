@@ -27,9 +27,10 @@
         {% if profile.created_at %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>Joined {{ profile.created_at.strftime('%d %b %Y') }}</span>{% endif %}
       </div>
       <div class="badge-row">
-        {% if pstatus == "BLOCKED" or not owner.is_active %}{{ badge('Blocked', 'danger') }}
+        {% if profile.is_archived %}{{ badge('Archived account', 'warning') }}{% endif %}
+        {% if pstatus == "BLOCKED" %}{{ badge('Blocked case', 'danger') }}
         {% elif pstatus == "CLOSED" %}{{ badge('Closed', 'neutral') }}
-        {% else %}{{ badge('Open case', 'success') }}{% endif %}
+        {% else %}{{ badge('Active case', 'success') }}{% endif %}
         {% if profile.diagnosis %}{{ badge(profile.diagnosis|truncate(40, true), 'info', no_dot=true) }}{% endif %}
       </div>
     </div>
@@ -38,6 +39,13 @@
     <a class="btn btn-secondary" href="/admin/visits?q={{ owner.phone }}">
       <svg class="icon" aria-hidden="true"><use href="#i-calendar-range"></use></svg>Doctor visits
     </a>
+    <form method="post" action="/admin/patients/{{ owner.id }}/toggle"
+          data-confirm="{{ 'Restore this archived account? Case status and history will remain unchanged.' if profile.is_archived else 'Archive this account? Login will be disabled without changing the patient case status or history.' }}">
+      {{ csrf_input() }}
+      <button class="btn {{ 'btn-secondary' if profile.is_archived else 'btn-danger' }}" type="submit">
+        {{ 'Restore account' if profile.is_archived else 'Archive account' }}
+      </button>
+    </form>
   </div>
 </div>
 
@@ -54,7 +62,7 @@
       {% if derived_closed %}
       The end date is in the past, so the derived status is <strong>status CLOSED (derived)</strong>.
       {% elif profile.service_end %}
-      The end date is in the future, so the derived status is <strong>OPEN / Active</strong>.
+      The end date is in the future, so the derived status is <strong>Active</strong>.
       {% else %}
       No end date is set, so the case stays <strong>Active</strong>.
       {% endif %}
@@ -126,7 +134,7 @@
         </div>
         <a class="btn btn-secondary btn-sm" href="/admin/equipment/assignments?patient_id={{ owner.id }}">Manage equipment</a>
       </div>
-      {{ data_table(["Equipment", "Asset tag", "Assigned", "Returned", "Status"], equipment_rows,
+      {{ data_table(["Equipment", "Asset tag", "Rate", "Start date", "End date", "Total amount", "Assigned", "Returned", "Status"], equipment_rows,
                     empty_title='No equipment assigned',
                     empty_message='Equipment assignments will appear here.',
                     empty_icon='package') }}
@@ -152,7 +160,7 @@
     <div class="card">
       <div class="card-head">
         <div class="card-title">Case status</div>
-        {{ badge(('Closed' if pstatus == 'CLOSED' else ('Blocked' if pstatus == 'BLOCKED' else 'Open')), ('neutral' if pstatus == 'CLOSED' else ('danger' if pstatus == 'BLOCKED' else 'success'))) }}
+        {{ badge(('Closed' if pstatus == 'CLOSED' else ('Blocked' if pstatus == 'BLOCKED' else 'Active')), ('neutral' if pstatus == 'CLOSED' else ('danger' if pstatus == 'BLOCKED' else 'success'))) }}
       </div>
       <form method="post" action="/admin/patients/{{ owner.id }}/status"
             data-confirm="Change this patient's status? Blocked patients cannot log in.">
@@ -161,7 +169,7 @@
         <div class="field">
           <label for="patient-status">Status</label>
           <select id="patient-status" name="status">
-            <option value="OPEN"{% if pstatus == "OPEN" %} selected{% endif %}>Open — active case</option>
+            <option value="OPEN"{% if pstatus == "OPEN" %} selected{% endif %}>Active — patient is receiving care</option>
             <option value="CLOSED"{% if pstatus == "CLOSED" %} selected{% endif %}>Closed — discharged</option>
             <option value="BLOCKED"{% if pstatus == "BLOCKED" %} selected{% endif %}>Blocked — login disabled</option>
           </select>

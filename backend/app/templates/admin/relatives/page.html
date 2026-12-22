@@ -85,10 +85,10 @@
             <td data-label="Access" class="row-actions">
               <div class="cell-actions">
                 <form method="post" action="/admin/relatives/users/{{ u.id }}/toggle" class="act-form"
-                      data-confirm="{{ 'Deactivate this relative account?' if u.status == 'Active' else 'Activate this relative account again?' }}">
+                      data-confirm="{{ 'Archive this relative account? It will be deactivated but the record and history will remain.' if u.status == 'Active' else 'Reactivate this relative account?' }}">
                   {{ csrf_input() }}
                   <button class="btn btn-sm {{ 'btn-danger' if u.status == 'Active' else 'btn-secondary' }}" type="submit">
-                    {{ "Deactivate" if u.status == "Active" else "Activate" }}
+                    {{ "Archive" if u.status == "Active" else "Reactivate" }}
                   </button>
                 </form>
               </div>

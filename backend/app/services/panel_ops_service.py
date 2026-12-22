@@ -2,6 +2,11 @@
 leads (CRUD + HARD delete), equipment (CRUD + status, no delete),
 medicine (CRUD + HARD delete), notifications compose/history, visits.
 Har mutation AdminAuditLog likhta hai."""
+from calendar import monthrange
+from datetime import date
+from fractions import Fraction
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
 from fastapi import HTTPException, Request
 from mongoengine import Q
 
@@ -407,6 +412,46 @@ def complete_visit(admin: User, request: Request, visit_id: str):
 
 # ---------------------------------------------------------------- equipment assignments
 
+def equipment_total_paise(rate_paise: int, start: date, end: date, basis: str) -> int:
+    """Inclusive rental total; monthly rates prorate each partial calendar month."""
+    if end < start:
+        raise ValueError("end date must be on or after start date")
+    rate_paise = int(rate_paise)
+    basis = basis.upper()
+    if basis == "DAY":
+        return rate_paise * ((end - start).days + 1)
+    if basis != "MONTH":
+        raise ValueError("billing basis must be DAY or MONTH")
+
+    total = Fraction(0, 1)
+    cursor = start
+    while cursor <= end:
+        month_days = monthrange(cursor.year, cursor.month)[1]
+        days_in_period = min(end, date(cursor.year, cursor.month, month_days))
+        active_days = (days_in_period - cursor).days + 1
+        total += Fraction(rate_paise * active_days, month_days)
+        cursor = date(cursor.year + (cursor.month == 12), (cursor.month % 12) + 1, 1)
+    # Round once, half-up, to the nearest paise.
+    return (2 * total.numerator + total.denominator) // (2 * total.denominator)
+
+
+def _date_from_form(value: str | None, label: str) -> date:
+    try:
+        return date.fromisoformat(str(value or "").strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{label} must be a valid date")
+
+
+def _rupees_to_paise(value: str | None) -> int:
+    try:
+        amount = Decimal(str(value or "").strip()).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError):
+        raise HTTPException(status_code=400, detail="Enter a valid equipment rate")
+    if not amount.is_finite() or amount < 0:
+        raise HTTPException(status_code=400, detail="Equipment rate cannot be negative")
+    return int(amount * 100)
+
+
 def equipment_assignment_page_data(patient_id: str | None = None) -> dict:
     from bson import ObjectId
     from bson.errors import InvalidId
@@ -418,9 +463,12 @@ def equipment_assignment_page_data(patient_id: str | None = None) -> dict:
 
     today = nurse_utcnow().date()
     patients = list(
-        PatientProfile.objects(Q(status="OPEN") | Q(status__exists=False))
-        .order_by("name").limit(500)
+        PatientProfile.objects(
+            (Q(status="OPEN") | Q(status__exists=False))
+            & (Q(is_archived=False) | Q(is_archived__exists=False))
+        ).order_by("name").limit(500)
     )
+    filter_patients = list(PatientProfile.objects.order_by("name").limit(500))
     selected_patient = None
     if patient_id:
         try:
@@ -445,12 +493,18 @@ def equipment_assignment_page_data(patient_id: str | None = None) -> dict:
             "assigned_at": assignment.assigned_at,
             "returned_at": assignment.returned_at,
             "active": assignment.returned_at is None,
-        "patient_status": assignment.patient.status or "OPEN",
+            "patient_status": assignment.patient.status or "OPEN",
+            "rate": (int(assignment.rate_paise or 0) / 100),
+            "billing_basis": assignment.billing_basis or "DAY",
+            "start_date": assignment.start_date,
+            "end_date": assignment.end_date,
+            "total_amount": (int(assignment.total_amount_paise or 0) / 100),
         })
 
     return {
         "rows": rows,
         "patients": patients,
+        "filter_patients": filter_patients,
         "selected_patient": selected_patient,
         "available_equipment": list(
             Equipment.objects(status="AVAILABLE").order_by("name").limit(500)
@@ -476,8 +530,19 @@ def assign_equipment(admin: User, request: Request, form: dict) -> dict:
         raise HTTPException(status_code=404, detail="Equipment not found")
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
+    if patient.is_archived:
+        raise HTTPException(status_code=400, detail="Archived patients cannot receive equipment assignments")
     if (patient.status or "OPEN") != "OPEN":
-        raise HTTPException(status_code=400, detail="Equipment can only be assigned to an open patient")
+        raise HTTPException(status_code=400, detail="Equipment can only be assigned to an active patient")
+    basis = str(form.get("billing_basis") or "").strip().upper()
+    if basis not in ("DAY", "MONTH"):
+        raise HTTPException(status_code=400, detail="Choose daily or monthly billing")
+    rate_paise = _rupees_to_paise(form.get("rate"))
+    start_date = _date_from_form(form.get("start_date"), "Start date")
+    end_date = _date_from_form(form.get("end_date"), "End date")
+    if end_date < start_date:
+        raise HTTPException(status_code=400, detail="End date must be on or after start date")
+    total_amount = equipment_total_paise(rate_paise, start_date, end_date, basis)
     if equipment.status != "AVAILABLE":
         raise HTTPException(status_code=409, detail="Equipment is not available")
     active = EquipmentAssignment.objects(equipment=equipment, returned_at=None).first()
@@ -489,13 +554,22 @@ def assign_equipment(admin: User, request: Request, form: dict) -> dict:
         patient=patient,
         assigned_at=nurse_utcnow(),
         assigned_by=admin,
+        rate_paise=rate_paise,
+        billing_basis=basis,
+        start_date=start_date,
+        end_date=end_date,
+        total_amount_paise=total_amount,
     ).save()
     equipment.status = "IN_USE"
     equipment.save()
     log_audit(
         request, admin, action="assign", module="equipment",
         target_id=str(assignment.id),
-        summary=f"Equipment {equipment.asset_tag or equipment.name} assigned to patient {patient.user.phone}",
+        summary=(
+            f"Equipment {equipment.asset_tag or equipment.name} assigned to patient {patient.user.phone}; "
+            f"rate={rate_paise} paise/{basis.lower()}, total={total_amount} paise, "
+            f"period={start_date.isoformat()}..{end_date.isoformat()}"
+        ),
     )
     return {"detail": "Equipment assigned", "assignment_id": str(assignment.id)}
 
@@ -538,7 +612,11 @@ def equipment_assignments_for_patient(patient) -> list[dict]:
             "assigned_at": a.assigned_at,
             "returned_at": a.returned_at,
             "status": "Assigned" if a.returned_at is None else "Returned",
+            "rate": int(a.rate_paise or 0) / 100,
+            "billing_basis": a.billing_basis or "DAY",
+            "start_date": a.start_date,
+            "end_date": a.end_date,
+            "total_amount": int(a.total_amount_paise or 0) / 100,
         }
-        for a in EquipmentAssignment.objects(patient=patient)
-        .order_by("-assigned_at").limit(100)
+        for a in EquipmentAssignment.objects(patient=patient).order_by("-assigned_at")
     ]

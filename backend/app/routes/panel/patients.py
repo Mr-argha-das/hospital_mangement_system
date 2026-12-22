@@ -32,9 +32,10 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
         page, page_size = 1, svc.PAGE_SIZE_DEFAULT
     q = request.query_params.get("q") or None
     status = request.query_params.get("status") or None
+    archived = request.query_params.get("archived") == "1"
     if status is not None and status not in ("OPEN", "CLOSED", "BLOCKED"):
         raise HTTPException(status_code=400, detail="Invalid status filter")
-    rows, total = svc.list_patients(q, page, page_size, status=status)
+    rows, total = svc.list_patients(q, page, page_size, status=status, archived=archived)
     return render_panel(
         request, "admin/people/list.html",
         {
@@ -51,6 +52,7 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
             "q": q or "",
             "create_kind": "patient",
             "status_filter": status,
+            "archived_view": archived,
             "status_counts": svc.patient_status_counts(q),
         },
         admin=user,
@@ -98,6 +100,10 @@ def patient_detail(request: Request, patient_id: str, user: User = Depends(modul
     equipment_rows = [
         [
             row["equipment"], row["asset_tag"],
+            f"₹{row['rate']:.2f} / {'month' if row['billing_basis'] == 'MONTH' else 'day'}",
+            row["start_date"].strftime("%Y-%m-%d") if row["start_date"] else "—",
+            row["end_date"].strftime("%Y-%m-%d") if row["end_date"] else "—",
+            f"₹{row['total_amount']:.2f}",
             row["assigned_at"].strftime("%Y-%m-%d %H:%M") if row["assigned_at"] else "—",
             row["returned_at"].strftime("%Y-%m-%d %H:%M") if row["returned_at"] else "—",
             row["status"],
@@ -136,11 +142,14 @@ async def patient_update(
 
 
 @router.post("/patients/{patient_id}/toggle")
-def patient_toggle(
+async def patient_toggle(
     request: Request, patient_id: str, user: User = Depends(module_guard),
 ):
     result = svc.toggle_patient(user, request, patient_id)
-    return _redirect(f"/admin/patients/{patient_id}", result["detail"])
+    form = dict(await request.form())
+    return_to = str(form.get("return_to") or "")
+    target = return_to if return_to.startswith("/admin/") else f"/admin/patients/{patient_id}"
+    return _redirect(target, result["detail"])
 
 
 @router.post("/patients/{patient_id}/status")

@@ -116,38 +116,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : Uri.parse(kApiBaseUrl).resolve(logoPath);
                       return Column(
                         children: [
-                          Container(
-                            width: 76,
-                            height: 76,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(22),
-                            ),
+                          SizedBox(
+                            width: 340,
+                            height: 188,
                             child: logoUri == null
-                                ? const Icon(Icons.health_and_safety,
-                                    size: 42, color: AppColors.primary)
-                                : ClipRRect(
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Image.network(
-                                      logoUri.toString(),
-                                      width: 72,
-                                      height: 72,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          const Icon(Icons.health_and_safety,
-                                              size: 42,
-                                              color: AppColors.primary),
+                                ? Image.asset(
+                                    'assets/branding/wecare_logo.jpg',
+                                    fit: BoxFit.contain,
+                                  )
+                                : Image.network(
+                                    logoUri.toString(),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => Image.asset(
+                                      'assets/branding/wecare_logo.jpg',
+                                      fit: BoxFit.contain,
                                     ),
                                   ),
                           ),
-                          const SizedBox(height: 10),
-                          Text(
-                            settings?.companyName ?? 'WeCare',
-                            textAlign: TextAlign.center,
-                            style: text.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
+                          if (logoUri != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              settings?.companyName ?? 'WeCare',
+                              textAlign: TextAlign.center,
+                              style: text.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ],
                         ],
                       );
                     },

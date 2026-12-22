@@ -31,27 +31,23 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: AppColors.primary,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.health_and_safety, color: Colors.white, size: 64),
-            SizedBox(height: 14),
-            Text(
-              'WeCare',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-              ),
+            Image.asset(
+              'assets/branding/wecare_logo.jpg',
+              width: 320,
+              height: 176,
+              fit: BoxFit.contain,
             ),
-            SizedBox(height: 18),
+            const SizedBox(height: 18),
             SizedBox(
               width: 28,
               height: 28,
-              child: CircularProgressIndicator(
+              child: const CircularProgressIndicator(
                 color: Colors.white,
                 strokeWidth: 2.5,
               ),

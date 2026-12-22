@@ -364,7 +364,11 @@ def test_equipment_assignment_and_return_history(client, make_patient):
 
     assigned = client.post(
         "/admin/equipment/assign",
-        data={"_csrf": csrf, "equipment_id": str(equipment.id), "patient_id": str(patient.id)},
+        data={
+            "_csrf": csrf, "equipment_id": str(equipment.id), "patient_id": str(patient.id),
+            "rate": "12.50", "billing_basis": "DAY",
+            "start_date": "2026-01-01", "end_date": "2026-01-03",
+        },
         follow_redirects=False,
     )
     assert assigned.status_code == 302, assigned.text
@@ -372,7 +376,16 @@ def test_equipment_assignment_and_return_history(client, make_patient):
     assert equipment.status == "IN_USE"
     record = EquipmentAssignment.objects(equipment=equipment, patient=patient).first()
     assert record is not None and record.returned_at is None
-    assert client.get(f"/admin/equipment/assignments?patient_id={patient.id}").status_code == 200
+    assert record.rate_paise == 1250
+    assert record.billing_basis == "DAY"
+    assert record.start_date.isoformat() == "2026-01-01"
+    assert record.end_date.isoformat() == "2026-01-03"
+    assert record.total_amount_paise == 3750
+    history_page = client.get(f"/admin/equipment/assignments?patient_id={patient.id}")
+    assert history_page.status_code == 200 and "₹37.50" in history_page.text
+    patient_page = client.get(f"/admin/patients/{patient.user.id}")
+    assert patient_page.status_code == 200
+    assert "₹12.50 / day" in patient_page.text and "₹37.50" in patient_page.text
 
     returned = client.post(
         f"/admin/equipment/assignments/{record.id}/return?patient_id={patient.id}",
@@ -382,6 +395,16 @@ def test_equipment_assignment_and_return_history(client, make_patient):
     record.reload()
     equipment.reload()
     assert record.returned_at is not None and equipment.status == "AVAILABLE"
+
+
+def test_equipment_monthly_charge_prorates_partial_calendar_months():
+    from datetime import date
+
+    from app.services.panel_ops_service import equipment_total_paise
+
+    # ₹3,100 monthly: Jan 17–31 (15/31) + all of February.
+    assert equipment_total_paise(310000, date(2025, 1, 17), date(2025, 2, 28), "MONTH") == 460000
+    assert equipment_total_paise(10000, date(2025, 1, 1), date(2025, 1, 3), "DAY") == 30000
 
 
 # ================================================================ medicine

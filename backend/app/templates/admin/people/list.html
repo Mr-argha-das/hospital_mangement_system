@@ -24,7 +24,7 @@
   }
 } %}
 {% set info = meta.get(create_kind, {'single': 'record', 'desc': '', 'empty': 'No records yet.'}) %}
-{% set filter_active = q and q|length %}
+{% set filter_active = (q and q|length) or archived_view or status_filter %}
 
 <div class="page-header">
   <div>
@@ -89,13 +89,15 @@
 {% if create_kind == "patient" %}
 {%- set tab_q = ("&q=" ~ (q|urlencode)) if q else "" -%}
 {{ tabs([
-  {'label': 'All', 'href': path ~ (('?q=' ~ (q|urlencode)) if q else ''), 'active': not status_filter, 'count': status_counts.all},
-  {'label': 'Open', 'href': path ~ '?status=OPEN' ~ tab_q, 'active': status_filter == 'OPEN', 'count': status_counts.OPEN},
-  {'label': 'Closed', 'href': path ~ '?status=CLOSED' ~ tab_q, 'active': status_filter == 'CLOSED', 'count': status_counts.CLOSED},
-  {'label': 'Blocked', 'href': path ~ '?status=BLOCKED' ~ tab_q, 'active': status_filter == 'BLOCKED', 'count': status_counts.BLOCKED}
+  {'label': 'All', 'href': path ~ (('?q=' ~ (q|urlencode)) if q else ''), 'active': not status_filter and not archived_view, 'count': status_counts.all},
+  {'label': 'Active', 'href': path ~ '?status=OPEN' ~ tab_q, 'active': status_filter == 'OPEN' and not archived_view, 'count': status_counts.OPEN},
+  {'label': 'Closed', 'href': path ~ '?status=CLOSED' ~ tab_q, 'active': status_filter == 'CLOSED' and not archived_view, 'count': status_counts.CLOSED},
+  {'label': 'Blocked', 'href': path ~ '?status=BLOCKED' ~ tab_q, 'active': status_filter == 'BLOCKED' and not archived_view, 'count': status_counts.BLOCKED},
+  {'label': 'Archived', 'href': path ~ '?archived=1' ~ tab_q, 'active': archived_view, 'count': status_counts.archived}
 ], label='Patient status') }}
-{%- set ret = path -%}
-{%- if status_filter -%}{%- set ret = ret ~ "?status=" ~ status_filter -%}{%- if q -%}{%- set ret = ret ~ "&q=" ~ (q|urlencode) -%}{%- endif -%}{%- elif q -%}{%- set ret = ret ~ "?q=" ~ (q|urlencode) -%}{%- endif -%}
+{%- set ret = path ~ ('?archived=1' if archived_view else '') -%}
+{%- if status_filter -%}{%- set ret = ret ~ ('&' if '?' in ret else '?') ~ "status=" ~ status_filter -%}{%- endif -%}
+{%- if q -%}{%- set ret = ret ~ ('&' if '?' in ret else '?') ~ "q=" ~ (q|urlencode) -%}{%- endif -%}
 {% endif %}
 
 {# ---------------- Filters ---------------- #}
@@ -103,12 +105,12 @@
   {{ filter_bar(path, [
       {"name": "q", "label": "Search", "type": "search", "value": q or "",
        "placeholder": "Search by phone or name"}
-  ], hidden={"status": status_filter or ''}) }}
+  ], hidden={"status": status_filter or '', "archived": '1' if archived_view else ''}) }}
   {% if filter_active %}
   <div class="filter-summary">
     <span>Filters</span>
-    <a class="chip" href="{{ path }}{% if status_filter %}?status={{ status_filter }}{% endif %}">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>
-    <a class="clear-all" href="{{ path }}{% if status_filter %}?status={{ status_filter }}{% endif %}">Clear search</a>
+    {% if q %}<a class="chip" href="{{ path }}{% if archived_view %}?archived=1{% elif status_filter %}?status={{ status_filter }}{% endif %}">Search: {{ q }}<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></a>{% endif %}
+    <a class="clear-all" href="{{ path }}{% if archived_view %}?archived=1{% elif status_filter %}?status={{ status_filter }}{% endif %}">Clear search</a>
   </div>
   {% endif %}
 </div>
@@ -156,21 +158,20 @@
             <div class="cell-actions">
               <a class="btn btn-sm btn-secondary" href="{{ path }}/{{ r.id }}">Edit</a>
               {% if create_kind == 'patient' %}
-              <form method="post" action="/admin/patients/{{ r.id }}/status" class="inline"
-                    data-confirm="{{ 'Reactivate this patient account?' if r.status_key == 'BLOCKED' else 'Block this patient account? This keeps the record and disables login.' }}">
+              <form method="post" action="/admin/patients/{{ r.id }}/toggle" class="inline"
+                    data-confirm="{{ 'Restore this archived patient account? Its case status will remain unchanged.' if r.is_archived else 'Archive this patient account? Login will be disabled while the case status and history remain unchanged.' }}">
                 {{ csrf_input() }}
                 <input type="hidden" name="return_to" value="{{ ret }}">
-                <input type="hidden" name="status" value="{{ 'OPEN' if r.status_key == 'BLOCKED' else 'BLOCKED' }}">
-                <button class="btn btn-sm {{ 'btn-secondary' if r.status_key == 'BLOCKED' else 'btn-danger' }}" type="submit">
-                  {{ 'Reactivate' if r.status_key == 'BLOCKED' else 'Deactivate' }}
+                <button class="btn btn-sm {{ 'btn-secondary' if r.is_archived else 'btn-danger' }}" type="submit">
+                  {{ 'Restore' if r.is_archived else 'Archive' }}
                 </button>
               </form>
               {% else %}
               <form method="post" action="/admin/{{ 'doctors' if create_kind == 'doctor' else 'staff' }}/{{ r.id }}/toggle" class="inline"
-                    data-confirm="{{ 'Reactivate this account?' if r.status == 'Blocked' else 'Deactivate this account? The record and history will remain.' }}">
+                    data-confirm="{{ 'Reactivate this account?' if r.status == 'Blocked' else 'Archive this account? It will be deactivated, but its record and history remain.' }}">
                 {{ csrf_input() }}
                 <button class="btn btn-sm {{ 'btn-secondary' if r.status == 'Blocked' else 'btn-danger' }}" type="submit">
-                  {{ 'Reactivate' if r.status == 'Blocked' else 'Deactivate' }}
+                  {{ 'Reactivate' if r.status == 'Blocked' else 'Archive' }}
                 </button>
               </form>
               {% endif %}

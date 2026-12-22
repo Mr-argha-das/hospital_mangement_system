@@ -141,22 +141,23 @@ def test_patient_edit_and_deactivate_soft(client):
     assert p.name == "New Name" and u.name == "New Name"  # user bhi sync
     assert AdminAuditLog.objects(action="update", module="patients").count() == 1
 
-    # deactivate = soft (user row rehta hai, sirf is_active flip)
+    # archive is soft and keeps the case status and user row intact
     r2 = client.post(
         f"/admin/patients/{u.id}/toggle",
         data={"_csrf": csrf}, follow_redirects=False,
     )
     assert r2.status_code == 302
-    u.reload()
-    assert u.is_active is False
+    u.reload(); p.reload()
+    assert u.is_active is False and p.is_archived is True
+    assert p.status == "OPEN"
     assert User.objects(phone="8855222222").count() == 1  # hard delete NAHI
-    assert AdminAuditLog.objects(action="deactivate", module="patients").count() == 1
+    assert AdminAuditLog.objects(action="archive", module="patients").count() == 1
 
-    # activate wapas
+    # restore account; case lifecycle remains unchanged
     client.post(f"/admin/patients/{u.id}/toggle", data={"_csrf": csrf},
                 follow_redirects=False)
-    u.reload()
-    assert u.is_active is True
+    u.reload(); p.reload()
+    assert u.is_active is True and p.is_archived is False and p.status == "OPEN"
 
 
 def test_patient_assign_nurse_and_doctor(client):

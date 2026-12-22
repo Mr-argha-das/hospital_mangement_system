@@ -169,7 +169,7 @@
       <div class="card-head">
         <div>
           <div class="card-title">Assign a duty</div>
-          <div class="card-sub">Create a new duty for an open patient case.</div>
+          <div class="card-sub">Create a new duty for an active patient case.</div>
         </div>
       </div>
       <form method="post" action="/admin/nurses/{{ user.id }}/duty">
@@ -181,7 +181,7 @@
               <option value="">Choose a patient…</option>
               {% for p in patients %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
             </select>
-            {% if not patients %}<span class="hint">No open patient cases — create a patient first.</span>{% endif %}
+            {% if not patients %}<span class="hint">No active patient cases — create a patient first.</span>{% endif %}
           </div>
           {{ select("shift", "Shift", shifts, required=true, placeholder='Choose a shift…') }}
           {{ select("care_role", "Care role", care_roles, required=true, placeholder='Choose a role…') }}

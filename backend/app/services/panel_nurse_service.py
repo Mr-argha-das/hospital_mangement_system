@@ -338,7 +338,7 @@ def assign_duty(
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
     if patient.is_archived:
-        raise HTTPException(status_code=400, detail="Archived patient cannot receive a new duty")
+        raise HTTPException(status_code=400, detail="Deleted patient cannot receive a new duty")
     if (patient.status or "OPEN") == "CLOSED":
         raise HTTPException(
             status_code=400,

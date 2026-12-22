@@ -2,7 +2,7 @@
 {% from "components/ui.html" import badge, status_badge, notice with context %}
 {% from "components/data.html" import data_table with context %}
 {% from "components/forms.html" import form_field, select, csrf_input with context %}
-{% block title %}{{ profile.name or owner.phone }} — WeCare Admin{% endblock %}
+{% block title %}{{ 'View' if view_mode else 'Edit' }} {{ profile.name or owner.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}
 <a href="/admin">Home</a> <span>/</span> <a href="/admin/patients">Patients</a> <span>/</span> <span>{{ profile.name or owner.phone }}</span>
 {% endblock %}
@@ -27,7 +27,7 @@
         {% if profile.created_at %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>Joined {{ profile.created_at.strftime('%d %b %Y') }}</span>{% endif %}
       </div>
       <div class="badge-row">
-        {% if profile.is_archived %}{{ badge('Archived account', 'warning') }}{% endif %}
+        {% if profile.is_archived %}{{ badge('Deleted account', 'warning') }}{% endif %}
         {% if pstatus == "BLOCKED" %}{{ badge('Blocked case', 'danger') }}
         {% elif pstatus == "CLOSED" %}{{ badge('Closed', 'neutral') }}
         {% else %}{{ badge('Active case', 'success') }}{% endif %}
@@ -39,13 +39,18 @@
     <a class="btn btn-secondary" href="/admin/visits?q={{ owner.phone }}">
       <svg class="icon" aria-hidden="true"><use href="#i-calendar-range"></use></svg>Doctor visits
     </a>
+    {% if view_mode %}
+    <a class="btn btn-primary" href="/admin/patients/{{ owner.id }}">Edit patient</a>
+    {% else %}
+    <a class="btn btn-secondary" href="/admin/patients/{{ owner.id }}?view=1">View patient</a>
     <form method="post" action="/admin/patients/{{ owner.id }}/toggle"
-          data-confirm="{{ 'Restore this archived account? Case status and history will remain unchanged.' if profile.is_archived else 'Archive this account? Login will be disabled without changing the patient case status or history.' }}">
+          data-confirm="{{ 'Restore this deleted account? Case status and history will remain unchanged.' if profile.is_archived else 'Delete this account? Login will be disabled without changing the patient case status or history. It can be restored later.' }}">
       {{ csrf_input() }}
       <button class="btn {{ 'btn-secondary' if profile.is_archived else 'btn-danger' }}" type="submit">
-        {{ 'Restore account' if profile.is_archived else 'Archive account' }}
+        {{ 'Restore account' if profile.is_archived else 'Delete account' }}
       </button>
     </form>
+    {% endif %}
   </div>
 </div>
 
@@ -76,16 +81,37 @@
 </div>
 {% endif %}
 
-<div class="grid grid-side">
+<div class="grid {{ 'grid-side' if not view_mode else '' }}">
   {# ======================= Main ======================= #}
   <div class="stack">
     <div class="card">
       <div class="card-head">
         <div>
           <div class="card-title">Patient details</div>
-          <div class="card-sub">Update the care profile for this case.</div>
+          <div class="card-sub">{{ 'Complete patient profile and contact details.' if view_mode else 'Update the care profile for this case.' }}</div>
         </div>
       </div>
+      {% if view_mode %}
+      <dl class="key-value-grid">
+        <div><dt>Full name</dt><dd>{{ profile.name or owner.name or '—' }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ owner.phone }}</dd></div>
+        <div><dt>Age</dt><dd>{{ profile.age if profile.age is not none else '—' }}</dd></div>
+        <div><dt>Gender</dt><dd>{{ profile.gender|title if profile.gender else '—' }}</dd></div>
+        <div><dt>Address</dt><dd>{{ profile.address or '—' }}</dd></div>
+        <div><dt>Diagnosis / condition</dt><dd>{{ profile.diagnosis or '—' }}</dd></div>
+        <div><dt>Case status</dt><dd>{{ 'Closed' if pstatus == 'CLOSED' else ('Blocked' if pstatus == 'BLOCKED' else 'Active') }}</dd></div>
+        <div><dt>Login</dt><dd>{{ 'Deleted / disabled' if profile.is_archived or not owner.is_active else 'Enabled' }}</dd></div>
+        <div><dt>Service start</dt><dd>{{ profile.service_start.strftime('%Y-%m-%d') if profile.service_start else '—' }}</dd></div>
+        <div><dt>Service end</dt><dd>{{ profile.service_end.strftime('%Y-%m-%d') if profile.service_end else '—' }}</dd></div>
+        <div><dt>Joined</dt><dd>{{ profile.created_at.strftime('%Y-%m-%d') if profile.created_at else '—' }}</dd></div>
+      </dl>
+      {% if profile.documents %}
+      <div class="patient-documents">
+        <h3>Patient documents</h3>
+        <ul>{% for document in profile.documents %}<li>{% if document.file_url.startswith('https://') or document.file_url.startswith('http://') or (document.file_url.startswith('/') and not document.file_url.startswith('//')) %}<a href="{{ document.file_url }}" target="_blank" rel="noopener">{{ document.title }}</a>{% else %}{{ document.title }}{% endif %} <span class="muted">{{ document.uploaded_at.strftime('%Y-%m-%d') if document.uploaded_at else '' }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% else %}
       <form method="post" action="/admin/patients/{{ owner.id }}/update">
         {{ csrf_input() }}
         <div class="form-grid">
@@ -111,18 +137,32 @@
           </button>
         </div>
       </form>
+      {% endif %}
     </div>
 
     <div class="card table-card">
       <div class="card-head">
         <div>
-          <div class="card-title">Duties (nurses)</div>
-          <div class="card-sub">Nurses currently assigned to this patient.</div>
+          <div class="card-title">Nurse duties</div>
+          <div class="card-sub">Full nurse assignment history, including duty dates and attendance.</div>
         </div>
       </div>
-      {{ data_table(["Nurse", "Shift", "Care role", "Price/day (₹)", "Active"], duty_rows,
+      {{ data_table(["Nurse", "Phone", "Shift", "Care role", "Price/day", "Start", "End", "Check in", "Check out", "Active"], duty_rows,
                     empty_title='No nurse assigned yet',
-                    empty_message='Assign a nurse from the panel on the right to start care coverage.',
+                    empty_message='No nurse assignments are recorded for this patient.',
+                    empty_icon='users') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Nurse visits</div>
+          <div class="card-sub">Visit history and notes recorded by nurses.</div>
+        </div>
+      </div>
+      {{ data_table(["Nurse", "Phone", "Status", "Started", "Completed", "Note"], nurse_visit_rows,
+                    empty_title='No nurse visits yet',
+                    empty_message='Nurse visit records will appear here.',
                     empty_icon='users') }}
     </div>
 
@@ -132,7 +172,7 @@
           <div class="card-title">Equipment</div>
           <div class="card-sub">Current and returned equipment linked to this patient.</div>
         </div>
-        <a class="btn btn-secondary btn-sm" href="/admin/equipment/assignments?patient_id={{ owner.id }}">Manage equipment</a>
+        {% if not view_mode %}<a class="btn btn-secondary btn-sm" href="/admin/equipment/assignments?patient_id={{ owner.id }}">Manage equipment</a>{% endif %}
       </div>
       {{ data_table(["Equipment", "Asset tag", "Rate", "Start date", "End date", "Total amount", "Assigned", "Returned", "Status"], equipment_rows,
                     empty_title='No equipment assigned',
@@ -148,14 +188,33 @@
         </div>
         <a class="btn btn-ghost btn-sm" href="/admin/visits?q={{ owner.phone }}">All visits</a>
       </div>
-      {{ data_table(["Doctor", "Status", "Started"], visit_rows,
+      {{ data_table(["Doctor", "Phone", "Status", "Started", "Completed", "Notes"], visit_rows,
                     empty_title='No doctor visits yet',
-                    empty_message='Assign a doctor to open the first consultation.',
+                    empty_message='Doctor assignments and consultations will appear here.',
                     empty_icon='stethoscope') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head"><div><div class="card-title">Medicines</div><div class="card-sub">Medication history, dosage, and prescriber.</div></div></div>
+      {{ data_table(["Medicine", "Dosage", "Frequency", "Notes", "Prescribed by", "Added"], medication_rows,
+                    empty_title='No medicines recorded', empty_message='Prescribed medicines will appear here.', empty_icon='activity') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head"><div><div class="card-title">Vitals</div><div class="card-sub">Recorded patient observations.</div></div></div>
+      {{ data_table(["Recorded", "Blood pressure", "Pulse", "Temperature", "SpO₂", "RBS", "BiPAP / ventilator", "IV fluids", "Suction", "Feeding tube", "Vomit / aspirate", "Urine", "Stool", "Other"], vitals_rows,
+                    empty_title='No vitals recorded', empty_message='Patient vitals will appear here.', empty_icon='activity') }}
+    </div>
+
+    <div class="card table-card">
+      <div class="card-head"><div><div class="card-title">Care notes</div><div class="card-sub">Daily notes recorded for this patient.</div></div></div>
+      {{ data_table(["Recorded", "Recorded by", "Note"], note_rows,
+                    empty_title='No care notes recorded', empty_message='Daily notes will appear here.', empty_icon='file-text') }}
     </div>
   </div>
 
   {# ======================= Side ======================= #}
+  {% if not view_mode %}
   <div class="stack">
     <div class="card">
       <div class="card-head">
@@ -231,5 +290,6 @@
       </form>
     </div>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

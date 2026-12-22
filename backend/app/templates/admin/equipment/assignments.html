@@ -71,7 +71,7 @@
       <label class="sr-only" for="assignment-patient">Filter by patient</label>
       <select id="assignment-patient" name="patient_id" class="input-inline">
         <option value="">All patients</option>
-        {% for patient in filter_patients %}<option value="{{ patient.id }}"{% if selected_patient and patient.id == selected_patient.id %} selected{% endif %}>{{ patient.name or patient.user.phone }}{% if patient.is_archived %} · archived{% endif %}</option>{% endfor %}
+        {% for patient in filter_patients %}<option value="{{ patient.id }}"{% if selected_patient and patient.id == selected_patient.id %} selected{% endif %}>{{ patient.name or patient.user.phone }}{% if patient.is_archived %} · deleted{% endif %}</option>{% endfor %}
       </select>
       <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
     </form>

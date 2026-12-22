@@ -6,8 +6,10 @@ import re
 from app.core.security import hash_password, verify_password
 from app.models.audit import AdminAuditLog
 from app.models.doctor import DoctorProfile, DoctorVisit
-from app.models.nurse import NurseDuty
-from app.models.patient import PatientProfile, RelativeAccess
+from app.models.nurse import NurseDuty, NurseVisit
+from app.models.patient import (
+    PatientDailyNote, PatientMedication, PatientProfile, PatientVitals, RelativeAccess,
+)
 from app.models.staff import StaffProfile
 from app.models.user import Role, User
 
@@ -41,6 +43,45 @@ def _patient(phone="8855000001", name="Patient One"):
 
 
 # ================================================================ patients
+def test_patient_view_shows_comprehensive_read_only_history(client):
+    _auth(client)
+    patient_user, profile = _patient(phone="8855001001", name="History Patient")
+    nurse = User(role=Role.NURSE, phone="9855001001", name="Nurse History").save()
+    doctor = User(role=Role.DOCTOR, phone="7755001001", name="Doctor History").save()
+    NurseDuty(nurse=nurse, patient=profile, shift="DAY", care_role="NURSING",
+              price_perday=125000, is_active=True).save()
+    NurseVisit(nurse=nurse, patient=profile, status="COMPLETED",
+               note="Patient comfortable").save()
+    DoctorVisit(doctor=doctor, patient=profile, status="COMPLETED",
+                notes="Follow-up planned").save()
+    PatientMedication(patient=profile, medicine_name="Paracetamol", dosage="500 mg",
+                      frequency="Twice daily", prescribed_by=doctor).save()
+    PatientVitals(patient=profile, bp="120/80", pulse=72, spo2=98).save()
+    PatientDailyNote(patient=profile, content="Eating well", recorded_by=nurse).save()
+
+    response = client.get(f"/admin/patients/{patient_user.id}?view=1")
+    assert response.status_code == 200, response.text
+    for expected in (
+        "History Patient", "Nurse duties", "Nurse History", "Nurse visits",
+        "Patient comfortable", "Equipment", "Doctor visits", "Doctor History",
+        "Follow-up planned", "Medicines", "Paracetamol", "500 mg", "Vitals",
+        "120/80", "Care notes", "Eating well", "Edit patient",
+    ):
+        assert expected in response.text
+    assert 'name="password"' not in response.text
+    assert 'action="/admin/patients/' + str(patient_user.id) + '/assign-nurse' not in response.text
+
+
+def test_patient_list_has_view_action_and_delete_wording(client):
+    _auth(client)
+    user, _ = _patient(phone="8855001002", name="List View Patient")
+    response = client.get("/admin/patients")
+    assert response.status_code == 200
+    assert f'href="/admin/patients/{user.id}?view=1">View</a>' in response.text
+    assert "Delete" in response.text
+    assert "Archive" not in response.text
+
+
 def test_patient_create_and_duplicate(client):
     csrf = _auth(client)
     r = client.post(
@@ -209,7 +250,7 @@ def test_patient_list_pagination_and_search(client):
         _patient(phone=f"88559{i:05d}", name=f"P{i}")
     r = client.get("/admin/patients")
     assert r.status_code == 200
-    assert r.text.count('href="/admin/patients/') == 25   # default page size
+    assert r.text.count('?view=1">View</a>') == 25   # one View action per row on the default page
     r2 = client.get("/admin/patients", params={"q": "P7"})
     assert "8855900007" in r2.text
     assert "8855900008" not in r2.text

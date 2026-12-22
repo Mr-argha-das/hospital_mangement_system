@@ -93,7 +93,7 @@
   {'label': 'Active', 'href': path ~ '?status=OPEN' ~ tab_q, 'active': status_filter == 'OPEN' and not archived_view, 'count': status_counts.OPEN},
   {'label': 'Closed', 'href': path ~ '?status=CLOSED' ~ tab_q, 'active': status_filter == 'CLOSED' and not archived_view, 'count': status_counts.CLOSED},
   {'label': 'Blocked', 'href': path ~ '?status=BLOCKED' ~ tab_q, 'active': status_filter == 'BLOCKED' and not archived_view, 'count': status_counts.BLOCKED},
-  {'label': 'Archived', 'href': path ~ '?archived=1' ~ tab_q, 'active': archived_view, 'count': status_counts.archived}
+  {'label': 'Deleted', 'href': path ~ '?archived=1' ~ tab_q, 'active': archived_view, 'count': status_counts.archived}
 ], label='Patient status') }}
 {%- set ret = path ~ ('?archived=1' if archived_view else '') -%}
 {%- if status_filter -%}{%- set ret = ret ~ ('&' if '?' in ret else '?') ~ "status=" ~ status_filter -%}{%- endif -%}
@@ -156,22 +156,24 @@
           {% if create_kind in ('patient', 'doctor', 'staff') %}
           <td data-label="Actions" class="row-actions">
             <div class="cell-actions">
-              <a class="btn btn-sm btn-secondary" href="{{ path }}/{{ r.id }}">Edit</a>
               {% if create_kind == 'patient' %}
+              <a class="btn btn-sm btn-secondary" href="{{ path }}/{{ r.id }}?view=1">View</a>
+              <a class="btn btn-sm btn-ghost" href="{{ path }}/{{ r.id }}">Edit</a>
               <form method="post" action="/admin/patients/{{ r.id }}/toggle" class="inline"
-                    data-confirm="{{ 'Restore this archived patient account? Its case status will remain unchanged.' if r.is_archived else 'Archive this patient account? Login will be disabled while the case status and history remain unchanged.' }}">
+                    data-confirm="{{ 'Restore this deleted patient account? Its case status will remain unchanged.' if r.is_archived else 'Delete this patient account? Login will be disabled, but the case status and history remain. This can be restored later.' }}">
                 {{ csrf_input() }}
                 <input type="hidden" name="return_to" value="{{ ret }}">
                 <button class="btn btn-sm {{ 'btn-secondary' if r.is_archived else 'btn-danger' }}" type="submit">
-                  {{ 'Restore' if r.is_archived else 'Archive' }}
+                  {{ 'Restore' if r.is_archived else 'Delete' }}
                 </button>
               </form>
               {% else %}
+              <a class="btn btn-sm btn-secondary" href="{{ path }}/{{ r.id }}">Edit</a>
               <form method="post" action="/admin/{{ 'doctors' if create_kind == 'doctor' else 'staff' }}/{{ r.id }}/toggle" class="inline"
-                    data-confirm="{{ 'Reactivate this account?' if r.status == 'Blocked' else 'Archive this account? It will be deactivated, but its record and history remain.' }}">
+                    data-confirm="{{ 'Reactivate this account?' if r.status == 'Blocked' else 'Delete this account? It will be deactivated, but its record and history remain. This can be restored later.' }}">
                 {{ csrf_input() }}
                 <button class="btn btn-sm {{ 'btn-secondary' if r.status == 'Blocked' else 'btn-danger' }}" type="submit">
-                  {{ 'Reactivate' if r.status == 'Blocked' else 'Archive' }}
+                  {{ 'Reactivate' if r.status == 'Blocked' else 'Delete' }}
                 </button>
               </form>
               {% endif %}

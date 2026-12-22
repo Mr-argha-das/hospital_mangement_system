@@ -149,7 +149,7 @@ def list_patients(
                 "phone": u.phone,
                 "age": p.age if p.age is not None else "—",
                 "gender": p.gender or "—",
-                "status": "Archived" if p.is_archived else PATIENT_STATUS_LABELS.get(key, "Active"),
+                "status": "Deleted" if p.is_archived else PATIENT_STATUS_LABELS.get(key, "Active"),
                 "status_key": key,
                 "is_archived": bool(p.is_archived),
                 "service_start": start_txt,
@@ -244,10 +244,10 @@ def toggle_patient(admin: User, request: Request, patient_id: str) -> dict:
     log_audit(
         request, admin, action=action, module="patients",
         target_id=str(profile.id),
-        summary=f"Patient {user.phone} {'archived' if profile.is_archived else 'restored'}; case status remains {profile.status or 'OPEN'}",
+        summary=f"Patient {user.phone} {'deleted' if profile.is_archived else 'restored'}; case status remains {profile.status or 'OPEN'}",
     )
     return {
-        "detail": f"Patient {'archived' if profile.is_archived else 'restored'}",
+        "detail": f"Patient {'deleted' if profile.is_archived else 'restored'}",
         "is_active": user.is_active,
         "is_archived": profile.is_archived,
     }
@@ -257,7 +257,7 @@ def assign_doctor(admin: User, request: Request, patient_id: str, form: dict) ->
     """Patient par ACTIVE DoctorVisit link (doctor ki 'my-patients')."""
     profile = _patient_profile_or_404(patient_id)
     if profile.is_archived:
-        raise HTTPException(status_code=400, detail="Archived patient cannot receive a doctor assignment")
+        raise HTTPException(status_code=400, detail="Deleted patient cannot receive a doctor assignment")
     doctor_id = str(form.get("doctor_id") or "").strip()
     doctor = _user_or_404(doctor_id, Role.DOCTOR) if doctor_id else None
     if doctor is None:

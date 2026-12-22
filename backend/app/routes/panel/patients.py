@@ -67,27 +67,85 @@ async def patient_create(request: Request, user: User = Depends(module_guard)):
 
 
 @router.get("/patients/{patient_id}")
-def patient_detail(request: Request, patient_id: str, user: User = Depends(module_guard)):
+def patient_detail(
+    request: Request, patient_id: str, view: bool = False,
+    user: User = Depends(module_guard),
+):
     from app.models.doctor import DoctorVisit
-    from app.models.nurse import NurseDuty
+    from app.models.nurse import NurseDuty, NurseVisit
+    from app.models.patient import PatientDailyNote, PatientMedication, PatientVitals
     from app.services.panel_render import render_panel
 
     profile = svc._patient_profile_or_404(patient_id)
     duties = [
         {
-            "nurse": d.nurse.name or d.nurse.phone,
-            "shift": d.shift, "care_role": d.care_role,
+            "nurse": d.nurse.name or "Nurse",
+            "phone": d.nurse.phone,
+            "shift": d.shift or "—",
+            "care_role": d.care_role or "—",
             "price": (d.price_perday or 0) / 100,
             "active": d.is_active,
+            "start": d.duty_start,
+            "end": d.duty_end,
+            "check_in": d.check_in,
+            "check_out": d.check_out,
         }
-        for d in NurseDuty.objects(patient=profile).order_by("-created_at").limit(20)
+        for d in NurseDuty.objects(patient=profile).order_by("-created_at")
     ]
     visits = [
         {
-            "doctor": v.doctor.name or v.doctor.phone,
-            "status": v.status, "started": v.started_at,
+            "doctor": v.doctor.name or "Dr",
+            "phone": v.doctor.phone,
+            "status": v.status,
+            "started": v.started_at,
+            "completed": v.completed_at,
+            "notes": v.notes or "—",
         }
-        for v in DoctorVisit.objects(patient=profile).order_by("-started_at").limit(20)
+        for v in DoctorVisit.objects(patient=profile).order_by("-started_at")
+    ]
+    nurse_visits = [
+        {
+            "nurse": v.nurse.name or "Nurse",
+            "phone": v.nurse.phone,
+            "status": v.status,
+            "started": v.started_at or v.date,
+            "completed": v.completed_at,
+            "note": v.note or "—",
+        }
+        for v in NurseVisit.objects(patient=profile).order_by("-started_at")
+    ]
+    medications = [
+        {
+            "name": m.medicine_name,
+            "dosage": m.dosage or "—",
+            "frequency": m.frequency or "—",
+            "notes": m.notes or "—",
+            "prescriber": (m.prescribed_by.name or m.prescribed_by.phone) if m.prescribed_by else "—",
+            "created_at": m.created_at,
+        }
+        for m in PatientMedication.objects(patient=profile).order_by("-created_at")
+    ]
+    vitals = [
+        [
+            v.recorded_at.strftime("%Y-%m-%d %H:%M") if v.recorded_at else "—",
+            v.bp or "—", v.pulse if v.pulse is not None else "—",
+            v.temperature if v.temperature is not None else "—",
+            v.spo2 if v.spo2 is not None else "—",
+            v.rbs if v.rbs is not None else "—",
+            v.bipap_ventilator or "—", v.iv_fluids or "—",
+            v.suction or "—", v.feeding_tube or "—",
+            v.vomit_aspirate or "—", v.urine or "—", v.stool or "—",
+            v.other or "—",
+        ]
+        for v in PatientVitals.objects(patient=profile).order_by("-recorded_at")
+    ]
+    notes = [
+        [
+            n.recorded_at.strftime("%Y-%m-%d %H:%M") if n.recorded_at else "—",
+            (n.recorded_by.name or n.recorded_by.phone) if n.recorded_by else "—",
+            n.content,
+        ]
+        for n in PatientDailyNote.objects(patient=profile).order_by("-recorded_at")
     ]
     nurses = nurse_svc.list_nurses(None, "APPROVED", 1, 500)[0]
     from app.models.doctor import DoctorProfile
@@ -115,17 +173,45 @@ def patient_detail(request: Request, patient_id: str, user: User = Depends(modul
         "today": date.today(),
         "profile": profile,
         "owner": profile.user,
+        "view_mode": view,
         "duties": duties,
         "duty_rows": [
-            [d["nurse"], d["shift"], d["care_role"], d["price"],
-             "Yes" if d["active"] else "No"] for d in duties
+            [
+                d["nurse"], d["phone"], d["shift"], d["care_role"],
+                f"₹{d['price']:.2f}",
+                d["start"].strftime("%Y-%m-%d %H:%M") if d["start"] else "—",
+                d["end"].strftime("%Y-%m-%d %H:%M") if d["end"] else "—",
+                d["check_in"].strftime("%Y-%m-%d %H:%M") if d["check_in"] else "—",
+                d["check_out"].strftime("%Y-%m-%d %H:%M") if d["check_out"] else "—",
+                "Yes" if d["active"] else "No",
+            ] for d in duties
         ],
         "visits": visits,
         "visit_rows": [
-            [v["doctor"], v["status"],
-             v["started"].strftime("%Y-%m-%d %H:%M") if v["started"] else "—"]
-            for v in visits
+            [
+                v["doctor"], v["phone"], v["status"],
+                v["started"].strftime("%Y-%m-%d %H:%M") if v["started"] else "—",
+                v["completed"].strftime("%Y-%m-%d %H:%M") if v["completed"] else "—",
+                v["notes"],
+            ] for v in visits
         ],
+        "nurse_visit_rows": [
+            [
+                v["nurse"], v["phone"], v["status"],
+                v["started"].strftime("%Y-%m-%d %H:%M") if v["started"] else "—",
+                v["completed"].strftime("%Y-%m-%d %H:%M") if v["completed"] else "—",
+                v["note"],
+            ] for v in nurse_visits
+        ],
+        "medication_rows": [
+            [
+                m["name"], m["dosage"], m["frequency"], m["notes"],
+                m["prescriber"],
+                m["created_at"].strftime("%Y-%m-%d %H:%M") if m["created_at"] else "—",
+            ] for m in medications
+        ],
+        "vitals_rows": vitals,
+        "note_rows": notes,
         "nurses": nurses,
         "doctors": doctors,
     }

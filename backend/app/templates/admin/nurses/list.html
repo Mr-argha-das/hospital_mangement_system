@@ -155,9 +155,9 @@
             <div class="cell-actions">
               <a class="btn btn-sm btn-secondary" href="/admin/nurses/{{ r.id }}">Edit</a>
               {% if r.active %}
-              <form method="post" action="/admin/nurses/{{ r.id }}/block" class="inline" data-confirm="Archive this account? It will be deactivated, but its records and attendance history remain.">
+              <form method="post" action="/admin/nurses/{{ r.id }}/block" class="inline" data-confirm="Delete this account? It will be deactivated, but its records and attendance history remain. You can reactivate it later.">
                 {{ csrf_input() }}
-                <button class="btn btn-sm btn-danger" type="submit">Archive</button>
+                <button class="btn btn-sm btn-danger" type="submit">Delete</button>
               </form>
               {% else %}
               <form method="post" action="/admin/nurses/{{ r.id }}/unblock" class="inline">

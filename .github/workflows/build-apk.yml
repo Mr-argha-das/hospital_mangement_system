@@ -45,7 +45,7 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error title=flutter pub get failed::$(tail -n 25 /tmp/pubget.log | tr '\n' ' | ')"
-            exit1
+            exit 1
           fi
 
       - name: Analyze (report only — build/tests are the gate)
@@ -61,7 +61,7 @@ jobs:
           set -o pipefail
           if ! flutter test 2>&1 | tee /tmp/test.log; then
             echo "::error title=flutter test failed::$(grep -E '\[E\]|Expected:|Actual:|Error|error -' /tmp/test.log | head -30 | tr '\n' ' | ')"
-            exit1
+            exit 1
           fi
 
       # Platform scaffolding is not committed (repo stays lean) — generate
@@ -72,7 +72,7 @@ jobs:
           set -o pipefail
           {
             if [ ! -d android ]; then
-              flutter create . --org in.wecare --project-name wecare_newapp --platforms android
+              flutter create . --org com.wecarehhcs --project-name wecare_newapp --platforms android
             fi
             # Friendly launcher label
             sed -i 's/android:label="[^"]*"/android:label="WeCare"/' \
@@ -88,15 +88,18 @@ jobs:
             python3 ../.github/scripts/disable_lint_vital.py || { echo "::error title=disable_lint_vital failed"; exit 1; }
           } 2>&1 | tee /tmp/gen.log || {
             echo "::error title=generate android failed::$(tail -n 30 /tmp/gen.log | tr '\n' ' | ')"
-            exit1
+            exit 1
           }
+
+      - name: Generate branded launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Build release APK
         run: |
           set -o pipefail
           if ! flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in 2>&1 | tee /tmp/build.log; then
             echo "::error title=build failed::$({ grep -E 'What went wrong' -A12 /tmp/build.log || true; grep -Ei 'error|exception|caused by|failed' /tmp/build.log | head -20 || true; } | head -45 | tr '\n' ' | ')"
-            exit1
+            exit 1
           fi
 
       - name: Upload APK artifact

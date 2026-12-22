@@ -9,7 +9,7 @@ To build locally with Flutter and Android SDK installed:
 
 ```sh
 cd flutter
-flutter create --platforms=android --org in.wecarehhcs --project-name wecare_newapp .
+flutter create --platforms=android --org com.wecarehhcs --project-name wecare_newapp .
 flutter pub get
 dart run flutter_launcher_icons
 flutter build apk --release --dart-define=API_BASE_URL=https://wecarehhcs.in

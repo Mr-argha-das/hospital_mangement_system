@@ -531,7 +531,7 @@ def assign_equipment(admin: User, request: Request, form: dict) -> dict:
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
     if patient.is_archived:
-        raise HTTPException(status_code=400, detail="Archived patients cannot receive equipment assignments")
+        raise HTTPException(status_code=400, detail="Deleted patients cannot receive equipment assignments")
     if (patient.status or "OPEN") != "OPEN":
         raise HTTPException(status_code=400, detail="Equipment can only be assigned to an active patient")
     basis = str(form.get("billing_basis") or "").strip().upper()

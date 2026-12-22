@@ -119,8 +119,9 @@ def test_list_tabs_counts_and_filter(client):
         assert pin in page.text, pin
     # status labels row par
     assert "Active" in page.text and "Closed" in page.text and "Blocked" in page.text
-    # reversible archive action is separate from case-status changes
-    assert "/toggle" in page.text and "Archive" in page.text
+    # reversible delete action is separate from case-status changes
+    assert "/toggle" in page.text and "Delete" in page.text
+    assert "Archive" not in page.text
 
     # filter: CLOSED tab sirf closed patient dikhata hai
     f = client.get("/admin/patients", params={"status": "CLOSED"})
@@ -173,7 +174,8 @@ def test_archived_view_is_separate_and_restore_preserves_closed_case(client):
     assert user.phone not in client.get("/admin/patients?status=CLOSED").text
     archived = client.get("/admin/patients?archived=1")
     assert archived.status_code == 200 and user.phone in archived.text
-    assert "Archived" in archived.text and "Restore" in archived.text
+    assert "Deleted" in archived.text and "Restore" in archived.text
+    assert "Archive" not in archived.text
 
     client.post(
         f"/admin/patients/{user.id}/toggle",

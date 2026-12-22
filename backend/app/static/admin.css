@@ -358,3 +358,16 @@ details form, details .filter-bar { padding: 0 1.1rem 1.1rem; margin: 0; border:
   .filter-bar { flex-direction: column; align-items: stretch; }
   .filter-bar .field { min-width: 0; }
 }
+
+/* Read-only patient profile */
+.key-value-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: .9rem 1.2rem; margin: .5rem 0 0;
+}
+.key-value-grid > div { min-width: 0; }
+.key-value-grid dt { color: var(--muted); font-size: .78rem; font-weight: 650; margin-bottom: .2rem; }
+.key-value-grid dd { margin: 0; color: var(--secondary); overflow-wrap: anywhere; }
+.patient-documents { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: .8rem; }
+.patient-documents h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.patient-documents ul { margin: 0; padding-left: 1.2rem; }
+.patient-documents li { margin: .35rem 0; }

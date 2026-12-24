@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% from "components/ui.html" import badge, summary_item, status_badge with context %}
 {% from "components/data.html" import data_table with context %}
-{% from "components/forms.html" import form_field, select, csrf_input with context %}
+{% from "components/forms.html" import form_field, textarea, select, csrf_input with context %}
 {% block title %}{{ user.name or user.phone }} — WeCare Admin{% endblock %}
 {% block breadcrumbs %}<a href="/admin">Home</a> <span>/</span> <a href="/admin/nurses">Nurses</a> <span>/</span> <span>{{ user.name or user.phone }}</span>{% endblock %}
 
@@ -279,6 +279,32 @@
       {% else %}
       <p class="muted small">No documents uploaded yet.</p>
       {% endif %}
+      <div class="form-section">
+        <div class="form-section-title">Add, replace, or remove documents</div>
+        <p class="hint">Use app-upload references (private:...) or a trusted document URL. Put one item per line for lists; leave blank to remove.</p>
+        <form method="post" action="/admin/nurses/{{ user.id }}/documents" enctype="multipart/form-data">
+          {{ csrf_input() }}
+          <div class="form-grid">
+            {{ form_field("profile_photo", "Profile photo reference", value=profile.profile_photo or "", placeholder="private:nurse_documents/…") }}
+            {{ form_field("aadhaar_front", "Aadhaar front reference", value=profile.aadhaar_front or "", placeholder="private:nurse_documents/…") }}
+            {{ form_field("aadhaar_back", "Aadhaar back reference", value=profile.aadhaar_back or "", placeholder="private:nurse_documents/…") }}
+            {{ form_field("digital_signature", "Digital signature reference", value=profile.digital_signature or "", placeholder="private:nurse_documents/…") }}
+            <div class="field"><label for="profile_photo_upload">Upload replacement profile photo</label><input id="profile_photo_upload" name="profile_photo_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            <div class="field"><label for="aadhaar_front_upload">Upload replacement Aadhaar front</label><input id="aadhaar_front_upload" name="aadhaar_front_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            <div class="field"><label for="aadhaar_back_upload">Upload replacement Aadhaar back</label><input id="aadhaar_back_upload" name="aadhaar_back_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            <div class="field"><label for="digital_signature_upload">Upload replacement digital signature</label><input id="digital_signature_upload" name="digital_signature_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            {{ textarea("qualification_docs", "Qualification documents", value=(profile.qualification_docs or [])|join('\n'), rows=3, hint="One app upload reference or URL per line.") }}
+            <div class="field"><label for="qualification_docs_upload">Add qualification file</label><input id="qualification_docs_upload" name="qualification_docs_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            {{ textarea("experience_docs", "Experience documents", value=(profile.experience_docs or [])|join('\n'), rows=3) }}
+            <div class="field"><label for="experience_docs_upload">Add experience file</label><input id="experience_docs_upload" name="experience_docs_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            {{ textarea("medical_docs", "Medical documents", value=(profile.medical_docs or [])|join('\n'), rows=3) }}
+            <div class="field"><label for="medical_docs_upload">Add medical file</label><input id="medical_docs_upload" name="medical_docs_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+            {{ textarea("police_docs", "Police verification documents", value=(profile.police_docs or [])|join('\n'), rows=3) }}
+            <div class="field"><label for="police_docs_upload">Add police verification file</label><input id="police_docs_upload" name="police_docs_upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save documents</button></div>
+        </form>
+      </div>
     </div>
   </div>
 </div>

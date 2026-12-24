@@ -5,8 +5,8 @@
 /// (camera/gallery) + aadhaar number. The signature is drawn on the
 /// will happen (not here).
 ///
-/// Documents: pickers local selection + notice (server upload endpoint
-/// does not exist — Open Question; data-URI PUT/POST accepts it).
+/// Documents: selected files are uploaded through an authenticated endpoint
+/// after account creation, then linked to the nurse profile.
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +16,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wecare_newapp/core/network/api_client.dart';
+import 'package:wecare_newapp/core/storage/token_storage.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
 import 'package:wecare_newapp/features/auth/services/auth_service.dart';
 import 'package:wecare_newapp/features/nurse/services/nurse_service.dart';
@@ -44,6 +45,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
 
   int _step = 0;
   bool _busy = false;
+  bool _accountCreated = false;
   String? _error;
 
   // step0 — account
@@ -77,7 +79,12 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     'medical_docs': null,
     'police_docs': null,
   };
-  bool _docsNoticeShown = false;
+  final Map<String, String?> _docPaths = {
+    'qualification_docs': null,
+    'experience_docs': null,
+    'medical_docs': null,
+    'police_docs': null,
+  };
 
   @override
   void initState() {
@@ -212,19 +219,21 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     final res = await FilePicker.platform.pickFiles(type: FileType.any);
     if (res == null || res.files.isEmpty) return;
     final f = res.files.first;
+    if (f.path == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not access the selected file. Please try again.')),
+        );
+      }
+      return;
+    }
     setState(() {
       _docs[key] = f.name;
-      if (!_docsNoticeShown) _docsNoticeShown = true;
+      _docPaths[key] = f.path;
     });
-    _saveDraft();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$label selected: ${f.name} (server upload endpoint pending — '
-            'the file is currently saved by name only)',
-          ),
-        ),
+        SnackBar(content: Text('$label selected: ${f.name}. It will upload securely when you submit.')),
       );
     }
   }
@@ -297,14 +306,31 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       _error = null;
     });
     try {
-      await _svc.signup(
-        phone: _phone.text.trim(),
-        name: _name.text.trim(),
-        fatherName: _fatherName.text.trim(),
-        email: _email.text.trim(),
-        nurseType: _nurseType,
+      if (!_accountCreated) {
+        await _svc.signup(
+          phone: _phone.text.trim(),
+          name: _name.text.trim(),
+          fatherName: _fatherName.text.trim(),
+          email: _email.text.trim(),
+          nurseType: _nurseType,
+        );
+        _accountCreated = true;
+      }
+      // Login first so file upload uses an authenticated nurse session.
+      final t = await _auth.loginPassword(_phone.text.trim(), _password.text);
+      await TokenStorage.saveSession(
+        token: t.accessToken,
+        role: t.user.role,
+        userId: t.user.id,
       );
-      // partial data (aadhaar photos, bank, docs) — PUT se
+      final uploadedDocs = <String, List<String>>{};
+      for (final entry in _docPaths.entries) {
+        final path = entry.value;
+        if (path == null || path.isEmpty) continue;
+        final reference = await _svc.uploadDocument(File(path));
+        uploadedDocs[entry.key] = [reference];
+      }
+      // partial data (aadhaar photos, bank, uploaded documents) — PUT se
       await _svc.updateProfile({
         if (_aadhaarFrontUri != null) 'aadhaar_front': _aadhaarFrontUri,
         if (_aadhaarBackUri != null) 'aadhaar_back': _aadhaarBackUri,
@@ -320,10 +346,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             'ifsc_code': _ifsc.text.trim(),
             'upi_id': _upi.text.trim(),
           },
+        ...uploadedDocs,
       });
-      // auto-login (phone + password se)
-      final t = await _auth.loginPassword(
-          _phone.text.trim(), _password.text);
       await _clearDraft();
       if (!mounted) return;
       setState(() => _busy = false);
@@ -612,9 +636,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'Select documents (from your device). The server upload '
-                'endpoint is pending — for now the selection is saved by '
-                'name only; the admin will attach them manually.',
+                'Choose your qualification, experience, medical, or police '
+                'documents. Files are uploaded securely after account creation '
+                '(PDF, PNG, JPEG, or WebP; maximum 10 MB each).',
                 style: text.bodySmall,
               ),
             ),

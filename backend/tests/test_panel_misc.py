@@ -70,10 +70,17 @@ def test_about_sanitizer_strips_script_and_onerror(client):
             '<script>alert(1)</script><img src=x onerror=alert(2)></p>'
             '<a href="javascript:alert(3)">bad</a>'
             '<a href="https://wecare.example">good</a>')
+    from io import BytesIO
+    from PIL import Image
+
+    image_buffer = BytesIO()
+    Image.new("RGB", (8, 8), (20, 120, 130)).save(image_buffer, format="PNG")
     r = client.post(
         "/admin/about/save",
         data={"_csrf": csrf, "about": evil, "terms": "<p>T</p>",
-              "privacy": "<p>P</p>"},
+              "privacy": "<p>P</p>", "about_heading": "Meet the team",
+              "about_description": "Care rooted in compassion."},
+        files={"about_image": ("about.png", image_buffer.getvalue(), "image/png")},
         follow_redirects=False,
     )
     assert r.status_code == 302, r.text
@@ -86,6 +93,13 @@ def test_about_sanitizer_strips_script_and_onerror(client):
     assert "<h2>About Us</h2>" in saved
     assert 'href="https://wecare.example"' in saved
     assert AdminAuditLog.objects(action="update", module="about").count() == 1
+    assert site.about_heading == "Meet the team"
+    assert site.about_description == "Care rooted in compassion."
+    assert site.about_image_path.startswith("/uploads/brand/")
+    public = client.get("/settings/public").json()
+    assert public["about_heading"] == "Meet the team"
+    assert public["about_description"] == "Care rooted in compassion."
+    assert public["about_image_path"] == site.about_image_path
 
     # page render bhi sanitized dikhata hai (autoescape + no script)
     page = client.get("/admin/about")
@@ -357,8 +371,11 @@ def test_equipment_assignment_and_return_history(client, make_patient):
     csrf = _auth(client)
     from app.models.ops import Equipment, EquipmentAssignment
 
-    _user, patient = make_patient(phone="8899000001", name="Equipment patient")
+    patient_user, patient = make_patient(phone="8899000001", name="Equipment patient")
     equipment = Equipment(name="Oxygen concentrator", asset_tag="EQ-ASSIGN-1").save()
+    setup_url = f"/admin/patients/{patient_user.id}/setup"
+    setup_page = client.get(setup_url)
+    assert setup_page.status_code == 200 and "Assign equipment" in setup_page.text
     page = client.get("/admin/equipment/assignments")
     assert page.status_code == 200 and "Assign equipment" in page.text
 
@@ -368,10 +385,14 @@ def test_equipment_assignment_and_return_history(client, make_patient):
             "_csrf": csrf, "equipment_id": str(equipment.id), "patient_id": str(patient.id),
             "rate": "12.50", "billing_basis": "DAY",
             "start_date": "2026-01-01", "end_date": "2026-01-03",
+            "return_to": setup_url,
         },
         follow_redirects=False,
     )
     assert assigned.status_code == 302, assigned.text
+    assert assigned.headers["location"] == setup_url
+    refreshed_setup = client.get(setup_url)
+    assert "Equipment assigned" in refreshed_setup.text
     equipment.reload()
     assert equipment.status == "IN_USE"
     record = EquipmentAssignment.objects(equipment=equipment, patient=patient).first()

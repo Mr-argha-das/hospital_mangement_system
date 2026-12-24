@@ -222,6 +222,15 @@ async def nurse_update(
     return _flash_redirect(f"/admin/nurses/{nurse_id}", "Profile updated")
 
 
+@router.post("/nurses/{nurse_id}/documents")
+async def nurse_documents_update(
+    request: Request, nurse_id: str, user: User = Depends(module_guard),
+):
+    form = dict(await request.form())
+    svc.update_nurse_documents(user, request, nurse_id, form)
+    return _flash_redirect(f"/admin/nurses/{nurse_id}", "Nurse documents updated")
+
+
 @router.post("/nurses/{nurse_id}/approve")
 def nurse_approve(
     request: Request, nurse_id: str,
@@ -303,8 +312,13 @@ def nurse_document(
 
     from pathlib import Path
 
-    uploads_root = (Path(__file__).resolve().parents[2] / "uploads").resolve()
-    target = (uploads_root / value).resolve()
-    if not str(target).startswith(str(uploads_root)) or not target.is_file():
-        raise HTTPException(status_code=404, detail="File not found in uploads/")
+    if value.startswith("private:"):
+        private_root = (Path(__file__).resolve().parents[2] / "private_uploads").resolve()
+        target = (private_root / value.removeprefix("private:")).resolve()
+        root = private_root
+    else:
+        root = (Path(__file__).resolve().parents[2] / "uploads").resolve()
+        target = (root / value).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Document file not found")
     return FileResponse(target)

@@ -82,6 +82,12 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         text: _profile?['address']?.toString() ?? '');
     final diagnosis = TextEditingController(
         text: _profile?['diagnosis']?.toString() ?? '');
+    final fatherHusband = TextEditingController(
+        text: _profile?['father_husband']?.toString() ?? '');
+    final relativeNumber = TextEditingController(
+        text: _profile?['relative_number']?.toString() ?? '');
+    final alternativeNumber = TextEditingController(
+        text: _profile?['alternative_number']?.toString() ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -109,6 +115,17 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   controller: diagnosis,
                   decoration: const InputDecoration(
                       labelText: 'Diagnosis')),
+              TextField(
+                  controller: fatherHusband,
+                  decoration: const InputDecoration(labelText: 'Father / Husband')),
+              TextField(
+                  controller: relativeNumber,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Relative number')),
+              TextField(
+                  controller: alternativeNumber,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Alternative number')),
             ],
           ),
         ),
@@ -134,6 +151,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           'address': address.text.trim(),
         if (diagnosis.text.trim().isNotEmpty)
           'diagnosis': diagnosis.text.trim(),
+        'father_husband': fatherHusband.text.trim(),
+        'relative_number': relativeNumber.text.trim(),
+        'alternative_number': alternativeNumber.text.trim(),
       });
       await _load();
     } on ApiError catch (e) {
@@ -241,6 +261,12 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   _profile!['gender'].toString(),
                 if (_profile?['diagnosis'] != null)
                   _profile!['diagnosis'].toString(),
+                if ((_profile?['father_husband']?.toString() ?? '').isNotEmpty)
+                  'Father / Husband: ${_profile!['father_husband']}',
+                if ((_profile?['relative_number']?.toString() ?? '').isNotEmpty)
+                  'Relative: ${_profile!['relative_number']}',
+                if ((_profile?['alternative_number']?.toString() ?? '').isNotEmpty)
+                  'Alternative: ${_profile!['alternative_number']}',
               ].join(' · ')),
               trailing: IconButton(
                 icon: const Icon(Icons.edit_outlined),

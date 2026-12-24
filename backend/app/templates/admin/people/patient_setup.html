@@ -1,0 +1,99 @@
+{% extends "admin/base.html" %}
+{% from "components/forms.html" import csrf_input, form_field, select with context %}
+{% from "components/ui.html" import badge with context %}
+{% block title %}Set up {{ patient.name or owner.phone }} — WeCare Admin{% endblock %}
+{% block breadcrumbs %}
+<a href="/admin">Home</a> <span>/</span> <a href="/admin/patients">Patients</a> <span>/</span> <span>Patient setup</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Patient added — choose what to assign</h2>
+    <p class="page-desc">{{ patient.name or owner.name or 'Patient' }} · {{ owner.phone }}. You can assign a care service, equipment, both, or skip this step and do it later.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="/admin/patients/{{ owner.id }}">Skip for now</a>
+  </div>
+</div>
+
+<div class="notice notice-info section">
+  <div class="notice-body"><strong>Optional setup.</strong> Nothing is assigned until you submit one of the forms below. Skipping keeps the patient profile and returns to its detail page.</div>
+</div>
+
+<div class="grid grid-side">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Assign a care service</div>
+        <div class="card-sub">Create a nurse or caretaker duty for this patient. You can return here after assigning equipment.</div>
+      </div>
+      {% if active_duties %}{{ badge('Service assigned', 'success') }}{% endif %}
+    </div>
+    {% if active_duties %}
+    <ul class="compact-list">
+      {% for duty in active_duties %}<li>{{ duty.nurse.name or duty.nurse.phone }} · {{ duty.care_role|replace('_', ' ')|title }} · {{ duty.shift }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/admin/patients/{{ owner.id }}/assign-nurse">
+      {{ csrf_input() }}
+      <input type="hidden" name="return_to" value="/admin/patients/{{ owner.id }}/setup">
+      <div class="field">
+        <label for="setup-nurse">Nurse / Caretaker<span class="req" aria-hidden="true">*</span></label>
+        <select id="setup-nurse" name="nurse_id" required>
+          <option value="">Choose an approved nurse…</option>
+          {% for nurse in nurses %}<option value="{{ nurse.id }}">{{ nurse.name or 'Nurse' }} — {{ nurse.phone }}</option>{% endfor %}
+        </select>
+        {% if not nurses %}<span class="hint">No approved nurses are available yet. You can skip and assign later.</span>{% endif %}
+      </div>
+      <div class="form-grid">
+        {{ select('shift', 'Shift', shifts, required=true, placeholder='Choose a shift…') }}
+        {{ select('care_role', 'Care role', care_roles, required=true, placeholder='Choose a role…') }}
+        {{ form_field('price_rupees', 'Price per day (₹)', type='number', required=true, min='0', step='1', placeholder='1000') }}
+        {{ form_field('duration_days', 'Duration (days)', type='number', min='1', placeholder='30') }}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"{% if not nurses %} disabled{% endif %}>Assign care service</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Assign equipment</div>
+        <div class="card-sub">Assign an available equipment item with its rate and service dates.</div>
+      </div>
+      {% if active_equipment %}{{ badge('Equipment assigned', 'success') }}{% endif %}
+    </div>
+    {% if active_equipment %}<p class="hint">An active equipment assignment is already recorded. You can still add another available item.</p>{% endif %}
+    <form method="post" action="/admin/equipment/assign">
+      {{ csrf_input() }}
+      <input type="hidden" name="patient_id" value="{{ patient.id }}">
+      <input type="hidden" name="return_to" value="/admin/patients/{{ owner.id }}/setup">
+      <div class="form-grid">
+        <div class="field full">
+          <label for="setup-equipment">Equipment<span class="req" aria-hidden="true">*</span></label>
+          <select id="setup-equipment" name="equipment_id" required>
+            <option value="">Choose available equipment…</option>
+            {% for item in available_equipment %}<option value="{{ item.id }}">{{ item.name }}{% if item.asset_tag %} — {{ item.asset_tag }}{% endif %}</option>{% endfor %}
+          </select>
+          {% if not available_equipment %}<span class="hint">No equipment is currently available. You can skip and assign later.</span>{% endif %}
+        </div>
+        {{ form_field('rate', 'Custom rate (₹)', type='number', required=true, min='0', step='0.01', placeholder='e.g. 250.00') }}
+        {{ select('billing_basis', 'Charge basis', ['DAY', 'MONTH'], required=true, placeholder='Choose basis…') }}
+        {{ form_field('start_date', 'Start date', type='date', value=today.isoformat(), required=true) }}
+        {{ form_field('end_date', 'End date', type='date', value=today.isoformat(), required=true) }}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"{% if not available_equipment %} disabled{% endif %}>Assign equipment</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<div class="form-actions end section">
+  <a class="btn btn-ghost" href="/admin/patients/{{ owner.id }}">Skip both and finish</a>
+  <a class="btn btn-secondary" href="/admin/patients">Back to patients</a>
+</div>
+{% endblock %}

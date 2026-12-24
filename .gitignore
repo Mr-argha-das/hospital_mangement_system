@@ -28,6 +28,8 @@ build/
 # --- User uploads (Aadhaar, photos — git par kabhi nahi) ---
 backend/app/uploads/*
 !backend/app/uploads/.gitkeep
+backend/app/private_uploads/*
+!backend/app/private_uploads/.gitkeep
 
 # --- Logs ---
 *.log

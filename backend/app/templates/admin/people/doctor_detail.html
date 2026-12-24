@@ -46,6 +46,15 @@
           {{ form_field("specialization", "Specialisation", value=profile.specialization if profile else "", placeholder="General Medicine") }}
           {{ form_field("qualification", "Qualification", value=profile.qualification if profile else "", placeholder="MBBS, MD") }}
           {{ form_field("experience", "Experience", value=profile.experience if profile else "", placeholder="8 years") }}
+          <div class="field">
+            <label for="hospital-id">Hospital assignment</label>
+            <select id="hospital-id" name="hospital_id">
+              <option value="">Unassigned</option>
+              {% for hospital in hospitals %}
+              <option value="{{ hospital.id }}" {% if doctor.hospital and doctor.hospital.id == hospital.id %}selected{% endif %}>{{ hospital.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
         <div class="form-actions">
           <span class="hint">Changes are audit-logged against your admin account.</span>
@@ -77,6 +86,7 @@
       <div class="card-head"><div class="card-title">Account status</div></div>
       <dl class="kv">
         <dt>Phone</dt><dd>{{ doctor.phone }}</dd>
+        <dt>Hospital</dt><dd>{{ doctor.hospital.name if doctor.hospital else 'Unassigned' }}</dd>
         <dt>Email</dt><dd>{{ doctor.email or '—' }}</dd>
         <dt>Account</dt><dd>{% if doctor.is_active %}{{ badge('Active', 'success') }}{% else %}{{ badge('Deactivated', 'danger') }}{% endif %}</dd>
         <dt>Specialisation</dt><dd>{{ (profile.specialization if profile else '') or '—' }}</dd>

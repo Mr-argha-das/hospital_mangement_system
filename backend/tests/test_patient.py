@@ -23,7 +23,9 @@ def test_profile_view_lazy_creates_and_update(client, make_patient):
     r = client.put(
         "/patient/profile/update",
         headers=headers,
-        json={"age": 71, "diagnosis": "Post-stroke physio", "address": "Jaipur"},
+        json={"age": 71, "diagnosis": "Post-stroke physio", "address": "Jaipur",
+              "father_husband": "R. Kumar", "relative_number": "9876543210",
+              "alternative_number": "9123456780"},
     )
     assert r.status_code == 200
 
@@ -31,6 +33,9 @@ def test_profile_view_lazy_creates_and_update(client, make_patient):
     body = r.json()["profile"]
     assert body["age"] == 71
     assert body["diagnosis"] == "Post-stroke physio"
+    assert body["father_husband"] == "R. Kumar"
+    assert body["relative_number"] == "9876543210"
+    assert body["alternative_number"] == "9123456780"
 
     # validation
     r = client.put("/patient/profile/update", headers=headers, json={"age": -5})

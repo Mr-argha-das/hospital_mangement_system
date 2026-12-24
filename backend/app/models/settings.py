@@ -23,6 +23,9 @@ class SiteSettings(LegacyImport):
     # Phase 5: About/Terms/Privacy HTML — save par sanitize (html_sanitize),
     # render autoescape+sanitized (app hi serve karta hai).
     about_html = StringField(default="")
+    about_heading = StringField(default="")
+    about_description = StringField(default="")
+    about_image_path = StringField(default="")
     terms_html = StringField(default="")
     privacy_html = StringField(default="")
     updated_at = DateTimeField(default=utcnow)

@@ -34,6 +34,14 @@ def about_page(request: Request, user: User = Depends(module_guard)):
         "fields": [
             {"name": "about", "label": "About HTML", "type": "textarea",
              "value": site.about_html, "rows": 10},
+            {"name": "about_heading", "label": "About section heading",
+             "value": site.about_heading, "placeholder": "About our care team"},
+            {"name": "about_description", "label": "Client / team description", "type": "textarea",
+             "value": site.about_description, "rows": 5,
+             "hint": "A short introduction displayed alongside the image."},
+            {"name": "about_image", "label": "Selfie or professional image", "type": "file",
+             "accept": "image/png,image/jpeg,image/webp",
+             "hint": "Upload a PNG, JPEG or WebP image (up to 3 MB)."},
             {"name": "terms", "label": "Terms HTML", "type": "textarea",
              "value": site.terms_html, "rows": 10},
             {"name": "privacy", "label": "Privacy HTML", "type": "textarea",
@@ -47,6 +55,7 @@ def about_page(request: Request, user: User = Depends(module_guard)):
             "title_text": "About / Terms / Privacy", "count": None,
             "columns": [], "rows": [], "form": form, "filters": None,
             "path": "/admin/about",
+            "logo_preview": site.about_image_path or None,
         },
         admin=user,
     )

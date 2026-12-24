@@ -213,6 +213,31 @@ class ApiClient {
     }
   }
 
+  /// Authenticated multipart upload used for documents (do not set Content-Type;
+  /// the HTTP library adds the multipart boundary).
+  static Future<Map<String, dynamic>> uploadFile(
+    String path,
+    File file, {
+    String fieldName = 'file',
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(await _headers(jsonBody: false));
+      request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
+      final streamed = await httpClient.send(request).timeout(_longTimeout);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode == 401) _fail(response);
+      if (response.statusCode < 200 || response.statusCode >= 300) _fail(response);
+      return _json(response);
+    } on TimeoutException {
+      throw ApiError('Upload timed out — try again');
+    } on SocketException {
+      throw ApiError('No internet connection', status: 0);
+    } on http.ClientException {
+      throw ApiError('Cannot reach server');
+    }
+  }
+
   static Map<String, dynamic> _json(http.Response r) {
     if (r.body.isEmpty) return {};
     final body = jsonDecode(utf8.decode(r.bodyBytes));

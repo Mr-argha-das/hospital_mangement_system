@@ -12,6 +12,9 @@ class PatientProfileUpdate(BaseModel):
     gender: Optional[str] = None
     address: Optional[str] = None
     diagnosis: Optional[str] = None
+    father_husband: Optional[str] = Field(default=None, max_length=200)
+    relative_number: Optional[str] = Field(default=None, max_length=15)
+    alternative_number: Optional[str] = Field(default=None, max_length=15)
 
 
 class DocumentCreate(BaseModel):

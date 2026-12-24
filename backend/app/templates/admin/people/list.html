@@ -67,10 +67,20 @@
           </div>
           {{ form_field("address", "Address", placeholder="House, area, city") }}
           {{ form_field("diagnosis", "Diagnosis / condition", placeholder="e.g. Post-operative care") }}
+          {{ form_field("father_husband", "Father / Husband", placeholder="Name") }}
+          {{ form_field("relative_number", "Relative number", type="tel", inputmode="numeric", placeholder="10-digit phone") }}
+          {{ form_field("alternative_number", "Alternative number", type="tel", inputmode="numeric", placeholder="10-digit phone") }}
         {% elif create_kind == "doctor" %}
           {{ form_field("specialization", "Specialisation", placeholder="General Medicine") }}
           {{ form_field("qualification", "Qualification", placeholder="MBBS, MD") }}
           {{ form_field("experience", "Experience", placeholder="8 years") }}
+          <div class="field">
+            <label for="create-hospital">Hospital assignment</label>
+            <select id="create-hospital" name="hospital_id">
+              <option value="">Unassigned</option>
+              {% for hospital in hospitals|default([]) %}<option value="{{ hospital.id }}">{{ hospital.name }}</option>{% endfor %}
+            </select>
+          </div>
         {% elif create_kind == "staff" %}
           {{ form_field("designation", "Designation", placeholder="Receptionist") }}
           {{ form_field("department", "Department", placeholder="Front desk") }}

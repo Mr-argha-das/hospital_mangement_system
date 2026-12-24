@@ -480,6 +480,7 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                   _profile!['specialization'].toString(),
                 if (_profile?['qualification'] != null)
                   _profile!['qualification'].toString(),
+                'Hospital: ${_profile?['hospital']?.toString() ?? 'Unassigned'}',
               ].join(' · ')),
               trailing: IconButton(
                 icon: const Icon(Icons.edit_outlined),

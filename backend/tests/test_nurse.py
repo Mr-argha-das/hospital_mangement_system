@@ -1,6 +1,10 @@
 """Nurse routes: self-signup, masking, consent, duty gates, visits,
 patient scoping, location, salary, role guards, old-token rejection."""
 from datetime import datetime
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image
 
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -548,3 +552,31 @@ def test_blocked_nurse_gets_401(client, make_nurse, api_login):
     r = client.post(f"/auth/admin/users/{nurse.id}/block", headers=admin_headers)
     assert r.status_code == 200
     assert client.get("/nurse/patients", headers=headers).status_code == 401
+
+
+def test_nurse_document_upload_requires_auth_and_stores_private_file(client, make_nurse):
+    user, _profile = make_nurse(phone="9999912345", password="Nurse@1234")
+    image = BytesIO()
+    Image.new("RGB", (8, 8), (30, 80, 150)).save(image, format="PNG")
+    payload = image.getvalue()
+
+    rejected = client.post(
+        "/nurse/documents/upload",
+        files={"file": ("certificate.png", payload, "image/png")},
+    )
+    assert rejected.status_code == 401
+
+    headers = api_login_for(client, user.phone, "Nurse@1234")
+    uploaded = client.post(
+        "/nurse/documents/upload",
+        headers=headers,
+        files={"file": ("certificate.png", payload, "image/png")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    reference = uploaded.json()["file_url"]
+    assert reference.startswith("private:nurse_documents/")
+    path = Path(__file__).resolve().parents[1] / "app" / "private_uploads" / reference.removeprefix("private:")
+    try:
+        assert path.is_file() and path.read_bytes() == payload
+    finally:
+        path.unlink(missing_ok=True)

@@ -3,7 +3,7 @@
 Saari business logic `services/nurse_service.py` + `services/access_service.py` mein;
 router sirf guards + HTTP shaping. MongoEngine synchronous -> saare endpoints plain `def`.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.core.dependencies import require_roles
 from app.models.nurse import NurseConsent
@@ -32,6 +32,20 @@ from app.services.access_service import (
 )
 
 router = APIRouter(prefix="/nurse", tags=["nurse"])
+
+
+@router.post("/documents/upload")
+async def upload_nurse_document(
+    file: UploadFile = File(...),
+    user: User = Depends(require_roles(Role.NURSE)),
+) -> dict:
+    """Store a nurse document privately; only authenticated nurses can upload."""
+    from pathlib import Path
+
+    from app.services.document_service import store_private_nurse_document
+
+    reference = store_private_nurse_document(file)
+    return {"file_url": reference, "filename": Path(file.filename or "document").name}
 
 # NOTE: yahan plain function (Depends instance NAHI) — routes `Depends(nurse_only)` use karte hain
 nurse_only = require_roles(Role.NURSE)

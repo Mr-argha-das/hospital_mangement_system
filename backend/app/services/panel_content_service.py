@@ -100,6 +100,20 @@ def save_pages(admin: User, request: Request, form: dict) -> SiteSettings:
         if getattr(site, field) != clean:
             setattr(site, field, clean)
             changed.append(kind)
+    if "about_heading" in form:
+        heading = str(form.get("about_heading") or "").strip()[:160]
+        if site.about_heading != heading:
+            site.about_heading = heading
+            changed.append("about_heading")
+    if "about_description" in form:
+        description = str(form.get("about_description") or "").strip()[:3000]
+        if site.about_description != description:
+            site.about_description = description
+            changed.append("about_description")
+    image_path = _store_brand_logo(form.get("about_image"))
+    if image_path:
+        site.about_image_path = image_path
+        changed.append("about_image")
     if changed:
         site.updated_at = site.updated_at  # touch
         from datetime import datetime, timezone

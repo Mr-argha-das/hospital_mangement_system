@@ -138,6 +138,47 @@ def test_nurse_profile_edit_updates_role_and_audit(client):
     assert AdminAuditLog.objects(action="update", module="nurses", target_id=str(user.id)).count() == 1
 
 
+def test_admin_can_add_edit_and_remove_nurse_documents(client):
+    csrf = _auth(client)
+    user, profile = _make_nurse_row("9812345003", name="Documents Nurse", status="APPROVED")
+    response = client.post(
+        f"/admin/nurses/{user.id}/documents",
+        data={
+            "_csrf": csrf,
+            "profile_photo": "https://files.example/profile.jpg",
+            "aadhaar_front": "private:nurse_documents/front.pdf",
+            "aadhaar_back": "",
+            "digital_signature": "",
+            "qualification_docs": "https://files.example/degree.pdf\nprivate:nurse_documents/extra.pdf",
+            "experience_docs": "",
+            "medical_docs": "",
+            "police_docs": "",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302, response.text
+    profile.reload()
+    assert profile.profile_photo == "https://files.example/profile.jpg"
+    assert profile.aadhaar_front == "private:nurse_documents/front.pdf"
+    assert profile.qualification_docs == [
+        "https://files.example/degree.pdf", "private:nurse_documents/extra.pdf",
+    ]
+    assert AdminAuditLog.objects(action="update_documents", module="nurses").count() == 1
+
+    cleared = client.post(
+        f"/admin/nurses/{user.id}/documents",
+        data={
+            "_csrf": csrf, "profile_photo": "", "aadhaar_front": "",
+            "aadhaar_back": "", "digital_signature": "", "qualification_docs": "",
+            "experience_docs": "", "medical_docs": "", "police_docs": "",
+        },
+        follow_redirects=False,
+    )
+    assert cleared.status_code == 302
+    profile.reload()
+    assert not profile.profile_photo and profile.qualification_docs == []
+
+
 def test_reject_requires_reason(client):
     csrf = _auth(client)
     user, _ = _make_nurse_row("9812345679", status="PENDING")

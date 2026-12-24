@@ -124,6 +124,9 @@ def patient_profile_out(p: PatientProfile) -> dict[str, Any]:
         "gender": p.gender,
         "address": p.address,
         "diagnosis": p.diagnosis,
+        "father_husband": p.father_husband,
+        "relative_number": p.relative_number,
+        "alternative_number": p.alternative_number,
         "created_at": p.created_at,
         "updated_at": p.updated_at,
     }

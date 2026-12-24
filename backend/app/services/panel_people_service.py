@@ -17,7 +17,7 @@ from app.models.patient import (
     utcnow as patient_utcnow,
 )
 from app.models.staff import StaffProfile
-from app.models.user import Role, User
+from app.models.user import HospitalModel, Role, User
 from app.services.audit_service import log_audit
 
 PAGE_SIZE_DEFAULT = 25
@@ -184,12 +184,19 @@ def create_patient(admin: User, request: Request, form: dict) -> dict:
             gender=str(form.get("gender") or "")[:20],
             address=str(form.get("address") or "")[:500],
             diagnosis=str(form.get("diagnosis") or "")[:1000],
+            father_husband=str(form.get("father_husband") or "")[:200],
+            relative_number=str(form.get("relative_number") or "")[:15],
+            alternative_number=str(form.get("alternative_number") or "")[:15],
         ).save()
     except NotUniqueError:
         raise HTTPException(status_code=409, detail="Phone already registered")
     log_audit(request, admin, action="create", module="patients",
               target_id=str(user.id), summary=f"Patient {phone} created")
-    return {"detail": "Patient created", "patient_id": str(profile.id)}
+    return {
+        "detail": "Patient created",
+        "patient_id": str(profile.id),
+        "user_id": str(user.id),
+    }
 
 
 def update_patient(admin: User, request: Request, patient_id: str, form: dict) -> dict:
@@ -200,6 +207,9 @@ def update_patient(admin: User, request: Request, patient_id: str, form: dict) -
     profile.gender = str(form.get("gender") or "")[:20]
     profile.address = str(form.get("address") or "")[:500]
     profile.diagnosis = str(form.get("diagnosis") or "")[:1000]
+    profile.father_husband = str(form.get("father_husband") or "")[:200]
+    profile.relative_number = str(form.get("relative_number") or "")[:15]
+    profile.alternative_number = str(form.get("alternative_number") or "")[:15]
     profile.updated_at = patient_utcnow()
     profile.user.name = name
     _set_password_if_provided(profile.user, form)
@@ -275,6 +285,26 @@ def assign_doctor(admin: User, request: Request, patient_id: str, form: dict) ->
 
 
 # ================================================================ doctors
+def _doctor_hospital(form: dict, *, allow_inactive: bool = False):
+    hospital_id = str(form.get("hospital_id") or "").strip()
+    if not hospital_id:
+        return None
+    return _hospital_lookup_or_400(hospital_id, allow_inactive=allow_inactive)
+
+
+def _hospital_lookup_or_400(hospital_id: str, *, allow_inactive: bool = False) -> HospitalModel:
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    try:
+        hospital = HospitalModel.objects(id=ObjectId(hospital_id)).first()
+    except (InvalidId, TypeError):
+        hospital = None
+    if hospital is None or (not allow_inactive and not hospital.is_active):
+        raise HTTPException(status_code=400, detail="Select an active hospital")
+    return hospital
+
+
 def list_doctors(q: str | None, page: int, page_size: int) -> tuple[list[dict], int]:
     page, page_size = _page_args(page, page_size)
     base = DoctorProfile.objects
@@ -295,6 +325,7 @@ def list_doctors(q: str | None, page: int, page_size: int) -> tuple[list[dict], 
                 "name": u.name or "",
                 "phone": u.phone,
                 "specialization": d.specialization or "—",
+                "hospital": u.hospital.name if u.hospital else "—",
                 "status": "Active" if u.is_active else "Blocked",
                 "created": d.created_at.strftime("%Y-%m-%d") if d.created_at else "",
             }
@@ -307,8 +338,10 @@ def create_doctor(admin: User, request: Request, form: dict) -> dict:
     name = _required(form, "name")
     if User.objects(phone=phone).first() is not None:
         raise HTTPException(status_code=409, detail="Phone already registered")
+    hospital = _doctor_hospital(form)
     try:
-        user = User(role=Role.DOCTOR, phone=phone, name=name, is_active=True).save()
+        user = User(role=Role.DOCTOR, phone=phone, name=name, is_active=True,
+                    hospital=hospital).save()
         profile = DoctorProfile(
             user=user,
             specialization=str(form.get("specialization") or "")[:120],
@@ -329,6 +362,7 @@ def update_doctor(admin: User, request: Request, doctor_id: str, form: dict) -> 
         raise HTTPException(status_code=404, detail="Doctor profile not found")
     name = _required(form, "name")
     user.name = name
+    user.hospital = _doctor_hospital(form, allow_inactive=True)
     user.save()
     profile.specialization = str(form.get("specialization") or "")[:120]
     profile.qualification = str(form.get("qualification") or "")[:120]

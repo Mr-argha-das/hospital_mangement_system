@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
-from app.models.user import User
+from app.models.user import HospitalModel, User
 from app.routes.panel._common import module_guard
 from app.services import panel_people_service as svc
 
@@ -35,12 +35,14 @@ def doctors_list(request: Request, user: User = Depends(module_guard)):
             "columns": [
                 ("name", "Name"), ("phone", "Phone"),
                 ("specialization", "Specialization"),
+                ("hospital", "Hospital"),
                 ("status", "Status"), ("created", "Joined"),
             ],
             "rows": rows, "total": total, "page": page, "page_size": page_size,
             "path": "/admin/doctors",
             "q": q or "",
             "create_kind": "doctor",
+            "hospitals": list(HospitalModel.objects(is_active=True).order_by("name")),
         },
         admin=user,
     )
@@ -63,6 +65,9 @@ def doctor_detail(request: Request, doctor_id: str, user: User = Depends(module_
     from app.models.doctor import DoctorProfile
 
     profile = DoctorProfile.objects(user=doctor).first()
+    hospitals = list(HospitalModel.objects(is_active=True).order_by("name"))
+    if doctor.hospital and all(str(h.id) != str(doctor.hospital.id) for h in hospitals):
+        hospitals.append(doctor.hospital)
     visits = [
         {
             "patient": v.patient.name or v.patient.user.phone,
@@ -74,6 +79,7 @@ def doctor_detail(request: Request, doctor_id: str, user: User = Depends(module_
     ctx = {
         "doctor": doctor,
         "profile": profile,
+        "hospitals": hospitals,
         "visit_rows": [[v["patient"], v["status"], v["started"]] for v in visits],
     }
     return render_panel(request, "admin/people/doctor_detail.html", ctx, admin=user)

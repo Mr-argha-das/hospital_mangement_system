@@ -34,6 +34,15 @@ class NurseService {
   Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> patch) =>
       ApiClient.put('/nurse/self-signup/update', body: patch);
 
+  Future<String> uploadDocument(File file) async {
+    final result = await ApiClient.uploadFile('/nurse/documents/upload', file);
+    final value = result['file_url']?.toString();
+    if (value == null || value.isEmpty) {
+      throw ApiError('Document upload did not return a file reference');
+    }
+    return value;
+  }
+
   // ------------------------------------------------------------ consent
   Future<ConsentStatus> consentStatus() async {
     final j = await ApiClient.get('/nurse/consent/status');

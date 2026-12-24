@@ -137,6 +137,10 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
     def can(module: str) -> str:
         return f"/admin/{module}" if has_permission(user, module) else ""
 
+    patient_list_href = can("patients")
+    if patient_list_href:
+        patient_list_href += "?status=OPEN"
+
     # --- flows (period vs previous period) for deltas + sparks -------------
     nurses_flow = list(
         User.objects(role=Role.NURSE, created_at__gte=rng["start"], created_at__lt=rng["end"])
@@ -191,8 +195,8 @@ def kpi_cards(user, rng: dict, show_billing: bool) -> list[dict]:
             "foot": f"{len(nurses_flow)} new {when}",
         },
         {
-            "key": "patients", "label": "Patients under care", "value": str(patients_under_care),
-            "icon": "bed", "href": can("patients"),
+            "key": "patients", "label": "Active patient", "value": str(patients_under_care),
+            "icon": "bed", "href": patient_list_href,
             "delta": _delta(len(duty_flow), duty_prev, good_up=True),
             "spark": _bucketize([d.created_at for d in duty_flow], rng),
             "foot": f"{len(duty_flow)} new duties {when}",

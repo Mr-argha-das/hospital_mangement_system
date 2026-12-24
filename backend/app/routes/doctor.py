@@ -51,6 +51,7 @@ def profile_me(user: User = doctor_only) -> dict:
         "specialization": p.specialization,
         "qualification": p.qualification,
         "experience": p.experience,
+        "hospital": user.hospital.name if user.hospital else None,
     }
 
 

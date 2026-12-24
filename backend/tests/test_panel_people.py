@@ -11,7 +11,7 @@ from app.models.patient import (
     PatientDailyNote, PatientMedication, PatientProfile, PatientVitals, RelativeAccess,
 )
 from app.models.staff import StaffProfile
-from app.models.user import Role, User
+from app.models.user import HospitalModel, Role, User
 
 ADMIN = ("9000000001", "Admin@12345")
 
@@ -88,14 +88,23 @@ def test_patient_create_and_duplicate(client):
         "/admin/patients/create",
         data={"_csrf": csrf, "phone": "8855111111", "name": "New Patient",
               "age": "45", "gender": "FEMALE", "address": "Jaipur",
-              "diagnosis": "fever"},
+              "diagnosis": "fever", "father_husband": "A. Kumar",
+              "relative_number": "9876543210", "alternative_number": "9123456780"},
         follow_redirects=False,
     )
     assert r.status_code == 302, r.text
     u = User.objects(phone="8855111111").first()
     assert u is not None and u.role == Role.PATIENT
+    assert r.headers["location"] == f"/admin/patients/{u.id}/setup"
+    setup = client.get(r.headers["location"])
+    assert setup.status_code == 200, setup.text
+    for choice in ("Assign a care service", "Assign equipment", "Skip both and finish"):
+        assert choice in setup.text
     p = PatientProfile.objects(user=u).first()
     assert p.age == 45 and p.diagnosis == "fever"
+    assert p.father_husband == "A. Kumar"
+    assert p.relative_number == "9876543210"
+    assert p.alternative_number == "9123456780"
     assert AdminAuditLog.objects(action="create", module="patients").count() == 1
     assert u.password_hash is None  # blank optional field keeps OTP-only account
 
@@ -259,15 +268,19 @@ def test_patient_list_pagination_and_search(client):
 # ================================================================ doctors
 def test_doctor_create_edit_toggle(client):
     csrf = _auth(client)
+    hospital = HospitalModel(name="Jaipur General").save()
+    second_hospital = HospitalModel(name="Ajmer Medical").save()
     r = client.post(
         "/admin/doctors/create",
         data={"_csrf": csrf, "phone": "7766111111", "name": "Dr New",
-              "specialization": "Cardio", "qualification": "MD", "experience": "5 years"},
+              "specialization": "Cardio", "qualification": "MD", "experience": "5 years",
+              "hospital_id": str(hospital.id)},
         follow_redirects=False,
     )
     assert r.status_code == 302, r.text
     doc = User.objects(phone="7766111111").first()
     assert doc.role == Role.DOCTOR
+    assert doc.hospital == hospital
     dp = DoctorProfile.objects(user=doc).first()
     assert dp.specialization == "Cardio"
     assert AdminAuditLog.objects(action="create", module="doctors").count() == 1
@@ -275,12 +288,17 @@ def test_doctor_create_edit_toggle(client):
     r2 = client.post(
         f"/admin/doctors/{doc.id}/update",
         data={"_csrf": csrf, "name": "Dr Renamed", "specialization": "Neuro",
-              "qualification": "MS", "experience": "9 years"},
+              "qualification": "MS", "experience": "9 years",
+              "hospital_id": str(second_hospital.id)},
         follow_redirects=False,
     )
     assert r2.status_code == 302
     dp.reload()
     assert dp.specialization == "Neuro"
+    doc.reload()
+    assert doc.hospital == second_hospital
+    detail = client.get(f"/admin/doctors/{doc.id}")
+    assert "Ajmer Medical" in detail.text
 
     r3 = client.post(f"/admin/doctors/{doc.id}/toggle",
                      data={"_csrf": csrf}, follow_redirects=False)

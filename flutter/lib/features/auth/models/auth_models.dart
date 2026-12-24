@@ -69,6 +69,9 @@ class PublicSettings {
     this.companyEmail = '',
     this.logoUrl,
     this.aboutHtml = '',
+    this.aboutHeading = '',
+    this.aboutDescription = '',
+    this.aboutImagePath = '',
     this.termsHtml = '',
     this.privacyHtml = '',
   });
@@ -81,6 +84,9 @@ class PublicSettings {
   final String companyEmail;
   final String? logoUrl;
   final String aboutHtml;
+  final String aboutHeading;
+  final String aboutDescription;
+  final String aboutImagePath;
   final String termsHtml;
   final String privacyHtml;
 
@@ -94,6 +100,9 @@ class PublicSettings {
         companyEmail: j['company_email']?.toString() ?? '',
         logoUrl: j['logo_url']?.toString(),
         aboutHtml: j['about_html']?.toString() ?? '',
+        aboutHeading: j['about_heading']?.toString() ?? '',
+        aboutDescription: j['about_description']?.toString() ?? '',
+        aboutImagePath: j['about_image_path']?.toString() ?? '',
         termsHtml: j['terms_html']?.toString() ?? '',
         privacyHtml: j['privacy_html']?.toString() ?? '',
       );

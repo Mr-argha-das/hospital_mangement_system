@@ -215,6 +215,30 @@ def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dic
     return {"detail": "Nurse profile updated"}
 
 
+# ---------------------------------------------------------------- admin document management
+def update_nurse_documents(admin: User, request: Request, nurse_id: str, form: dict) -> dict:
+    user, profile = get_nurse_or_404(nurse_id)
+    from app.services.document_service import store_private_nurse_document
+
+    scalar_fields = ("profile_photo", "aadhaar_front", "aadhaar_back", "digital_signature")
+    list_fields = ("qualification_docs", "experience_docs", "medical_docs", "police_docs")
+    for field in scalar_fields:
+        value = str(form.get(field) or "").strip() or None
+        uploaded = store_private_nurse_document(form.get(f"{field}_upload"))
+        setattr(profile, field, uploaded or value)
+    for field in list_fields:
+        values = [line.strip() for line in str(form.get(field) or "").splitlines() if line.strip()]
+        uploaded = store_private_nurse_document(form.get(f"{field}_upload"))
+        if uploaded:
+            values.append(uploaded)
+        setattr(profile, field, values)
+    profile.updated_at = utcnow()
+    profile.save()
+    log_audit(request, admin, action="update_documents", module="nurses",
+              target_id=str(user.id), summary=f"Nurse {user.phone} documents updated")
+    return {"detail": "Nurse documents updated"}
+
+
 # ---------------------------------------------------------------- actions
 def approve(admin: User, request: Request, nurse_id: str, reason: str = "") -> dict:
     user, profile = get_nurse_or_404(nurse_id)

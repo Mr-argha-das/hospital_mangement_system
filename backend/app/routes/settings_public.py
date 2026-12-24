@@ -21,6 +21,9 @@ def public_settings() -> dict:
         "company_email": site.company_email or "",
         "logo_url": site.logo_path or None,
         "about_html": site.about_html or "",
+        "about_heading": site.about_heading or "",
+        "about_description": site.about_description or "",
+        "about_image_path": site.about_image_path or "",
         "terms_html": site.terms_html or "",
         "privacy_html": site.privacy_html or "",
     }

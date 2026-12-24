@@ -110,10 +110,16 @@ async def equipment_assign(request: Request, user: User = Depends(module_guard))
     form = dict(await request.form())
     result = svc.assign_equipment(user, request, form)
     patient_id = str(form.get("patient_id") or "")
-    return _redirect(
-        "/admin/equipment/assignments" + (f"?patient_id={patient_id}" if patient_id else ""),
-        result["detail"],
-    )
+    from app.models.patient import PatientProfile
+
+    profile = PatientProfile.objects(id=patient_id).first() if patient_id else None
+    expected_setup = f"/admin/patients/{profile.user.id}/setup" if profile else ""
+    return_to = str(form.get("return_to") or "")
+    if expected_setup and return_to == expected_setup:
+        target = expected_setup
+    else:
+        target = "/admin/equipment/assignments" + (f"?patient_id={patient_id}" if patient_id else "")
+    return _redirect(target, result["detail"])
 
 
 @router_equipment.post("/equipment/assignments/{assignment_id}/return")

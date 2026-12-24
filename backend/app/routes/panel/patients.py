@@ -63,7 +63,38 @@ def patients_list(request: Request, user: User = Depends(module_guard)):
 async def patient_create(request: Request, user: User = Depends(module_guard)):
     form = dict(await request.form())
     result = svc.create_patient(user, request, form)
-    return _redirect("/admin/patients", result["detail"])
+    return _redirect(f"/admin/patients/{result['user_id']}/setup", result["detail"])
+
+
+@router.get("/patients/{patient_id}/setup")
+def patient_setup(
+    request: Request, patient_id: str, user: User = Depends(module_guard),
+):
+    """Optional quick setup shown immediately after an admin creates a patient."""
+    from app.models.nurse import CARE_ROLES, NurseDuty, SHIFTS
+    from app.services import panel_ops_service as ops_svc
+    from app.services.panel_render import render_panel
+
+    profile = svc._patient_profile_or_404(patient_id)
+    equipment = ops_svc.equipment_assignment_page_data(str(profile.id))
+    active_duties = list(NurseDuty.objects(patient=profile, is_active=True))
+    active_equipment = any(row["active"] for row in equipment["rows"])
+    return render_panel(
+        request,
+        "admin/people/patient_setup.html",
+        {
+            "patient": profile,
+            "owner": profile.user,
+            "nurses": nurse_svc.list_nurses(None, "APPROVED", 1, 500)[0],
+            "care_roles": CARE_ROLES,
+            "shifts": SHIFTS,
+            "available_equipment": equipment["available_equipment"],
+            "active_duties": active_duties,
+            "active_equipment": active_equipment,
+            "today": equipment["today"],
+        },
+        admin=user,
+    )
 
 
 @router.get("/patients/{patient_id}")
@@ -258,6 +289,7 @@ async def patient_assign_nurse(
 ):
     """Nurse assign = duty create — group (b) wali service reuse (module=patients)."""
     form = dict(await request.form())
+    return_to = str(form.pop("return_to", ""))
     # panel URL User id par hai; assign_duty PatientProfile id expect karta hai
     profile = svc._patient_profile_or_404(patient_id)
     form["patient_id"] = str(profile.id)
@@ -265,7 +297,9 @@ async def patient_assign_nurse(
     if not nurse_id:
         raise HTTPException(status_code=400, detail="Select a nurse")
     nurse_svc.assign_duty(user, request, nurse_id, form, module="patients")
-    return _redirect(f"/admin/patients/{patient_id}", "Nurse assigned (duty created)")
+    detail = f"/admin/patients/{patient_id}"
+    setup = f"{detail}/setup"
+    return _redirect(setup if return_to == setup else detail, "Nurse assigned (duty created)")
 
 
 @router.post("/patients/{patient_id}/assign-doctor")

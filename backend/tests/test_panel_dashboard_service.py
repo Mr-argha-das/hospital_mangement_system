@@ -61,6 +61,9 @@ def test_closed_patient_kpi_matches_explicit_patient_list_status(
     labels = {card["label"] for card in cards}
 
     assert "Closed patients" in labels
+    patient_card = next(card for card in cards if card["key"] == "patients")
+    assert patient_card["label"] == "Active patient"
+    assert patient_card["href"] == "/admin/patients?status=OPEN"
     assert values["closed_patients"] == "1"
     assert values["patients"] == "3"  # future dates + no end date, with or without duty
     assert ends_today.service_end == today

@@ -99,6 +99,9 @@
         <div><dt>Gender</dt><dd>{{ profile.gender|title if profile.gender else '—' }}</dd></div>
         <div><dt>Address</dt><dd>{{ profile.address or '—' }}</dd></div>
         <div><dt>Diagnosis / condition</dt><dd>{{ profile.diagnosis or '—' }}</dd></div>
+        <div><dt>Father / Husband</dt><dd>{{ profile.father_husband or '—' }}</dd></div>
+        <div><dt>Relative number</dt><dd>{{ profile.relative_number or '—' }}</dd></div>
+        <div><dt>Alternative number</dt><dd>{{ profile.alternative_number or '—' }}</dd></div>
         <div><dt>Case status</dt><dd>{{ 'Closed' if pstatus == 'CLOSED' else ('Blocked' if pstatus == 'BLOCKED' else 'Active') }}</dd></div>
         <div><dt>Login</dt><dd>{{ 'Deleted / disabled' if profile.is_archived or not owner.is_active else 'Enabled' }}</dd></div>
         <div><dt>Service start</dt><dd>{{ profile.service_start.strftime('%Y-%m-%d') if profile.service_start else '—' }}</dd></div>
@@ -127,6 +130,9 @@
           {{ form_field("age", "Age", value=profile.age if profile.age is not none else "", type="number", min="0", max="120", placeholder="Years") }}
           {{ form_field("address", "Address", value=profile.address or "", placeholder="House, area, city") }}
           {{ form_field("diagnosis", "Diagnosis / condition", value=profile.diagnosis or "", placeholder="e.g. Post-operative care") }}
+          {{ form_field("father_husband", "Father / Husband", value=profile.father_husband or "", placeholder="Name") }}
+          {{ form_field("relative_number", "Relative number", value=profile.relative_number or "", type="tel", inputmode="numeric", placeholder="10-digit phone") }}
+          {{ form_field("alternative_number", "Alternative number", value=profile.alternative_number or "", type="tel", inputmode="numeric", placeholder="10-digit phone") }}
           {{ form_field("password", "Set / reset login password (optional)", type="password", autocomplete="new-password", extra='minlength="8"', placeholder="Leave blank to keep the current password", hint="At least 8 characters. The password is stored securely as a hash.") }}
         </div>
         <div class="form-actions">
@@ -255,7 +261,7 @@
           {% if not nurses %}<span class="hint">No approved nurses yet.</span>{% endif %}
         </div>
         {{ select("shift", "Shift", ["DAY", "NIGHT", "24_HOURS"], required=true, placeholder='Choose a shift…') }}
-        {{ select("care_role", "Care role", ["NURSING", "CARETAKER", "BABY_CARETAKER"], required=true, placeholder='Choose a role…') }}
+        {{ select("care_role", "Care role", ["NURSING", "CARETAKER", "BABY_CARETAKER", "OTHER"], required=true, placeholder='Choose a role…') }}
         <div class="form-grid">
           {{ form_field("price_rupees", "Price per day (₹)", type="number", required=true, placeholder="1000", min="0", inputmode="decimal") }}
           {{ form_field("duration_days", "Duration (days)", type="number", placeholder="30", min="1") }}

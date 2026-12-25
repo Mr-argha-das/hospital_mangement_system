@@ -11,6 +11,9 @@ class NurseProfileMe {
     this.fatherName,
     this.email,
     this.nurseType,
+    this.gender,
+    this.permanentAddress,
+    this.alternativeAddress,
     this.aadhaarFront,
     this.aadhaarBack,
     this.aadhaarNumber, // server MASKED (last4)
@@ -33,6 +36,9 @@ class NurseProfileMe {
   final String? fatherName;
   final String? email;
   final String? nurseType;
+  final String? gender;
+  final String? permanentAddress;
+  final String? alternativeAddress;
   final String? aadhaarFront;
   final String? aadhaarBack;
   final String? aadhaarNumber;
@@ -55,6 +61,9 @@ class NurseProfileMe {
         fatherName: j['father_name'] as String?,
         email: j['email'] as String?,
         nurseType: j['nurse_type'] as String?,
+        gender: j['gender'] as String?,
+        permanentAddress: j['permanent_address'] as String?,
+        alternativeAddress: j['alternative_address'] as String?,
         aadhaarFront: j['aadhaar_front'] as String?,
         aadhaarBack: j['aadhaar_back'] as String?,
         aadhaarNumber: j['aadhaar_number'] as String?,

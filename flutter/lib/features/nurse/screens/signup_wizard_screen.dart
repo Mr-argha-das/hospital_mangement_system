@@ -55,8 +55,11 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   final _fatherName = TextEditingController();
   final _email = TextEditingController();
 
-  // step1 — profile
+  // step1 — profile and addresses
   String _nurseType = 'GNM';
+  String _gender = '';
+  final _permanentAddress = TextEditingController();
+  final _alternativeAddress = TextEditingController();
   String? _profilePhotoUri;
 
   // step2 — aadhaar (NO OTP — photo front/back)
@@ -99,6 +102,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     _name.dispose();
     _fatherName.dispose();
     _email.dispose();
+    _permanentAddress.dispose();
+    _alternativeAddress.dispose();
     _aadhaarNumber.dispose();
     _accHolder.dispose();
     _bankName.dispose();
@@ -118,6 +123,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       'father_name': _fatherName.text,
       'email': _email.text,
       'nurse_type': _nurseType,
+      'gender': _gender,
+      'permanent_address': _permanentAddress.text,
+      'alternative_address': _alternativeAddress.text,
       'aadhaar_number': _aadhaarNumber.text,
       'acc_holder': _accHolder.text,
       'bank_name': _bankName.text,
@@ -142,6 +150,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       _fatherName.text = j['father_name']?.toString() ?? '';
       _email.text = j['email']?.toString() ?? '';
       _nurseType = j['nurse_type']?.toString() ?? 'GNM';
+      _gender = j['gender']?.toString() ?? '';
+      _permanentAddress.text = j['permanent_address']?.toString() ?? '';
+      _alternativeAddress.text = j['alternative_address']?.toString() ?? '';
       _aadhaarNumber.text = j['aadhaar_number']?.toString() ?? '';
       _accHolder.text = j['acc_holder']?.toString() ?? '';
       _bankName.text = j['bank_name']?.toString() ?? '';
@@ -336,6 +347,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
         if (_aadhaarBackUri != null) 'aadhaar_back': _aadhaarBackUri,
         if (_aadhaarNumber.text.trim().isNotEmpty)
           'aadhaar_number': _aadhaarNumber.text.trim(),
+        if (_gender.isNotEmpty) 'gender': _gender,
+        'permanent_address': _permanentAddress.text.trim(),
+        'alternative_address': _alternativeAddress.text.trim(),
         if (_profilePhotoUri != null) 'profile_photo': _profilePhotoUri,
         if (_bankName.text.trim().isNotEmpty)
           'bank': {
@@ -516,7 +530,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           const SizedBox(height: 10),
           TextField(
             controller: _fatherName,
-            decoration: const InputDecoration(labelText: "Father's name"),
+            decoration: const InputDecoration(labelText: 'Father / Husband name'),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -538,6 +552,30 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
               DropdownMenuItem(value: 'OTHER', child: Text('Other')),
             ],
             onChanged: (v) => setState(() => _nurseType = v ?? 'GNM'),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _gender,
+            decoration: const InputDecoration(labelText: 'Gender'),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('Select gender')),
+              DropdownMenuItem(value: 'MALE', child: Text('Male')),
+              DropdownMenuItem(value: 'FEMALE', child: Text('Female')),
+              DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+            ],
+            onChanged: (value) => setState(() => _gender = value ?? ''),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _permanentAddress,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Permanent address'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _alternativeAddress,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Alternative address'),
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(

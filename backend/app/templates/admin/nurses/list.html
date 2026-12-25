@@ -70,6 +70,14 @@
         {{ form_field("password", "Password (optional)", type="password",
                       placeholder="Minimum 8 characters", autocomplete="new-password",
                       hint="Leave blank to let the staff sign in with a phone OTP.") }}
+        {{ form_field("father_name", "Father / Husband name", placeholder="Name") }}
+        {{ select("gender", "Gender", [
+            {"value": "MALE", "label": "Male"},
+            {"value": "FEMALE", "label": "Female"},
+            {"value": "OTHER", "label": "Other"}
+          ], placeholder="Choose gender…") }}
+        {{ form_field("permanent_address", "Permanent address", placeholder="Permanent address") }}
+        {{ form_field("alternative_address", "Alternative address", placeholder="Alternative / current address") }}
         {{ select("care_role", "Care role", care_role_options,
                   selected=care_role_options[0] if care_role_options else '') }}
       </div>

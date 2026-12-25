@@ -40,6 +40,15 @@ def _session_csrf(client) -> str:
 
 
 # ---------------------------------------------------------------- login
+def test_admin_login_displays_bundled_wecare_logo(client):
+    page = client.get("/admin/login")
+    assert page.status_code == 200
+    assert 'src="/static/brand/wecare_logo.jpg"' in page.text
+    logo = client.get("/static/brand/wecare_logo.jpg")
+    assert logo.status_code == 200
+    assert logo.headers["content-type"] == "image/jpeg"
+
+
 def test_login_success_sets_httponly_cookie(client):
     r = _login(client)
     assert r.status_code == 302, r.text

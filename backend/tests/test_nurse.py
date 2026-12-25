@@ -32,8 +32,12 @@ def test_self_signup_creates_user_and_profile(client):
         json={
             "phone": "+91 60000-11111",   # normalize -> 6000011111
             "name": "Nurse Asha",
+            "father_name": "Ramesh Sharma",
             "password": "Nurse@1234",
             "nurse_type": "GNM",
+            "gender": "FEMALE",
+            "permanent_address": "Permanent address, Jaipur",
+            "alternative_address": "Current address, Ajmer",
             "aadhaar_front": "https://cdn/aad_front.jpg",
             "aadhaar_back": "https://cdn/aad_back.jpg",
             "aadhaar_number": "123456789012",
@@ -52,11 +56,15 @@ def test_self_signup_creates_user_and_profile(client):
     user = User.objects(phone="6000011111").first()
     assert user is not None
     assert user.role == Role.NURSE
+    assert user.father_name == "Ramesh Sharma"
     assert user.password_hash and "Nurse@1234" not in user.password_hash  # hashed
 
     profile = NurseProfile.objects(user=user).first()
     assert profile is not None
     assert profile.verification_status == "PENDING"   # admin approve karega
+    assert profile.gender == "FEMALE"
+    assert profile.permanent_address == "Permanent address, Jaipur"
+    assert profile.alternative_address == "Current address, Ajmer"
     assert profile.aadhaar_number == "123456789012"   # DB mein full
     assert profile.bank.bank_name == "SBI"
     assert profile.created_by == "ADMIN"
@@ -94,6 +102,11 @@ def test_self_signup_without_password_can_otp_login(client, api_login):
 # ---------------------------------------------------------------- masking
 def test_self_signup_me_masks_aadhaar_and_bank(client, make_nurse):
     user, profile = make_nurse(phone="9999999999", aadhaar_number="123456789012")
+    user.father_name = "Ramesh Sharma"
+    user.save()
+    profile.gender = "FEMALE"
+    profile.permanent_address = "Permanent address, Jaipur"
+    profile.alternative_address = "Current address, Ajmer"
     profile.bank = BankDetails(
         account_holder_name="Rani",
         bank_name="HDFC",
@@ -108,6 +121,10 @@ def test_self_signup_me_masks_aadhaar_and_bank(client, make_nurse):
     body = r.json()
     # aadhaar: sirf last 4 ("123456789012" -> last4 "9012")
     assert body["aadhaar_number"] == "XXXX9012"
+    assert body["father_name"] == "Ramesh Sharma"
+    assert body["gender"] == "FEMALE"
+    assert body["permanent_address"] == "Permanent address, Jaipur"
+    assert body["alternative_address"] == "Current address, Ajmer"
     # bank: account number masked
     assert body["bank"]["account_number"] == "XXXX5544"
     # kabhi full values leak nahi
@@ -126,6 +143,9 @@ def test_self_signup_update_ignores_admin_fields(client, make_nurse):
         headers=headers,
         json={
             "name": "Updated Name",
+            "gender": "MALE",
+            "permanent_address": "New permanent address",
+            "alternative_address": "New alternate address",
             "verification_status": "APPROVED",       # ignore
             "digital_signature_verify": True,        # ignore
             "aadhaar_verified": True,                # ignore
@@ -135,6 +155,9 @@ def test_self_signup_update_ignores_admin_fields(client, make_nurse):
     profile.reload()
     user.reload()
     assert user.name == "Updated Name"
+    assert profile.gender == "MALE"
+    assert profile.permanent_address == "New permanent address"
+    assert profile.alternative_address == "New alternate address"
     assert profile.verification_status == "PENDING"
     assert profile.digital_signature_verify is False
     assert profile.aadhaar_verified is False

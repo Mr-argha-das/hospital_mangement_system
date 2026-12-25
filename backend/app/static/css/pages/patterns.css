@@ -1263,10 +1263,13 @@ table.cal td[data-status]:hover {
   gap: var(--sp-3);
   margin-bottom: var(--sp-5);
 }
-.login-head .brand-mark {
-  width: 38px;
-  height: 38px;
-  font-size: var(--fs-md);
+.login-form-logo {
+  width: 136px;
+  height: 68px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: #fff;
 }
 .login-head-copy h1 {
   font-size: var(--fs-xl);

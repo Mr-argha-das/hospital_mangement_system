@@ -49,6 +49,9 @@ class NurseProfile(LegacyImport):
 
     user = ReferenceField(User, required=True, unique=True)
     nurse_type = StringField()  # values prompt mein specified nahi (open question)
+    gender = StringField(max_length=20)
+    permanent_address = StringField(max_length=500)
+    alternative_address = StringField(max_length=500)
 
     aadhaar_front = StringField()
     aadhaar_back = StringField()

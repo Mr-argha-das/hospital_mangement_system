@@ -62,6 +62,14 @@
         <div class="form-grid">
           {{ form_field("name", "Full name", value=user.name, required=true) }}
           {{ form_field("phone", "Phone number", value=user.phone, type="tel", required=true, inputmode="numeric") }}
+          {{ form_field("father_name", "Father / Husband name", value=user.father_name or "", placeholder="Name") }}
+          {{ select("gender", "Gender", [
+              {"value": "MALE", "label": "Male"},
+              {"value": "FEMALE", "label": "Female"},
+              {"value": "OTHER", "label": "Other"}
+            ], selected=profile.gender or "", placeholder="Choose gender…") }}
+          {{ textarea("permanent_address", "Permanent address", value=profile.permanent_address or "", rows=2) }}
+          {{ textarea("alternative_address", "Alternative address", value=profile.alternative_address or "", rows=2) }}
           {{ select("care_role", "Care role", care_roles, selected=profile.nurse_type or 'NURSING', required=true) }}
         </div>
         <div class="form-actions">

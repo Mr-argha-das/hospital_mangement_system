@@ -139,6 +139,7 @@ def create_staff(
     phone = normalize_phone(str(form.get("phone") or ""))
     password = str(form.get("password") or "")
     care_role = str(form.get("care_role") or default_care_role).strip().upper()
+    gender = str(form.get("gender") or "").strip().upper()
 
     if not name:
         raise HTTPException(status_code=400, detail="Name is required")
@@ -149,6 +150,8 @@ def create_staff(
                             detail="Password must be at least 8 characters")
     if care_role not in allowed_care_roles:
         raise HTTPException(status_code=400, detail="Invalid care role")
+    if gender and gender not in {"MALE", "FEMALE", "OTHER"}:
+        raise HTTPException(status_code=400, detail="Choose a valid gender")
     if User.objects(phone=phone).count() > 0:
         raise HTTPException(status_code=409, detail="Phone already registered")
 
@@ -156,6 +159,7 @@ def create_staff(
         role="NURSE",
         phone=phone,
         name=name,
+        father_name=str(form.get("father_name") or "").strip()[:200] or None,
         password_hash=hash_password(password) if password else None,
         is_active=True,
     )
@@ -167,6 +171,9 @@ def create_staff(
     NurseProfile(
         user=user,
         nurse_type=care_role,
+        gender=str(form.get("gender") or "").strip()[:20] or None,
+        permanent_address=str(form.get("permanent_address") or "").strip()[:500] or None,
+        alternative_address=str(form.get("alternative_address") or "").strip()[:500] or None,
         verification_status="APPROVED",
         created_by="ADMIN",
     ).save()
@@ -195,17 +202,28 @@ def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dic
         raise HTTPException(status_code=400, detail="Phone must be 10 digits")
     if care_role not in CARE_ROLES:
         raise HTTPException(status_code=400, detail="Invalid care role")
+    gender = str(form.get("gender") or "").strip().upper() if "gender" in form else None
+    if gender and gender not in {"MALE", "FEMALE", "OTHER"}:
+        raise HTTPException(status_code=400, detail="Choose a valid gender")
     existing = User.objects(phone=phone).first()
     if existing is not None and existing.id != user.id:
         raise HTTPException(status_code=409, detail="Phone already registered")
     old_phone = user.phone
     user.name = name[:200]
     user.phone = phone
+    if "father_name" in form:
+        user.father_name = str(form.get("father_name") or "").strip()[:200] or None
     try:
         user.save()
     except NotUniqueError:
         raise HTTPException(status_code=409, detail="Phone already registered")
     profile.nurse_type = care_role
+    if gender is not None:
+        profile.gender = gender or None
+    if "permanent_address" in form:
+        profile.permanent_address = str(form.get("permanent_address") or "").strip()[:500] or None
+    if "alternative_address" in form:
+        profile.alternative_address = str(form.get("alternative_address") or "").strip()[:500] or None
     profile.updated_at = utcnow()
     profile.save()
     log_audit(

@@ -59,6 +59,9 @@ def self_signup(payload: NurseSelfSignup) -> User:
     NurseProfile(
         user=user,
         nurse_type=data.get("nurse_type"),
+        gender=data.get("gender"),
+        permanent_address=data.get("permanent_address"),
+        alternative_address=data.get("alternative_address"),
         aadhaar_front=data.get("aadhaar_front"),
         aadhaar_back=data.get("aadhaar_back"),
         aadhaar_number=data.get("aadhaar_number"),

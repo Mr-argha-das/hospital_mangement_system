@@ -7,6 +7,15 @@ from pydantic import BaseModel, Field, field_validator
 OID = r"^[0-9a-fA-F]{24}$"
 
 
+def _normalize_gender(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    normalized = value.strip().upper()
+    if normalized not in {"MALE", "FEMALE", "OTHER"}:
+        raise ValueError("Gender must be Male, Female, or Other")
+    return normalized
+
+
 class BankIn(BaseModel):
     account_holder_name: Optional[str] = None
     bank_name: Optional[str] = None
@@ -26,6 +35,9 @@ class NurseSelfSignup(BaseModel):
     email: Optional[str] = None
     password: Optional[str] = Field(default=None, min_length=8)  # nahi diya to OTP login
     nurse_type: Optional[str] = None
+    gender: Optional[str] = Field(default=None, max_length=20)
+    permanent_address: Optional[str] = Field(default=None, max_length=500)
+    alternative_address: Optional[str] = Field(default=None, max_length=500)
     # documents step
     qualification_docs: Optional[list[str]] = None
     experience_docs: Optional[list[str]] = None
@@ -38,6 +50,11 @@ class NurseSelfSignup(BaseModel):
     # photo / bank
     profile_photo: Optional[str] = None
     bank: Optional[BankIn] = None
+
+    @field_validator("gender")
+    @classmethod
+    def _validate_gender(cls, value: str | None) -> str | None:
+        return _normalize_gender(value)
 
     @field_validator("phone", mode="after")
     @classmethod
@@ -59,6 +76,9 @@ class NurseSelfSignupUpdate(BaseModel):
     father_name: Optional[str] = None
     email: Optional[str] = None
     nurse_type: Optional[str] = None
+    gender: Optional[str] = Field(default=None, max_length=20)
+    permanent_address: Optional[str] = Field(default=None, max_length=500)
+    alternative_address: Optional[str] = Field(default=None, max_length=500)
     qualification_docs: Optional[list[str]] = None
     experience_docs: Optional[list[str]] = None
     medical_docs: Optional[list[str]] = None
@@ -68,6 +88,11 @@ class NurseSelfSignupUpdate(BaseModel):
     aadhaar_number: Optional[str] = None
     profile_photo: Optional[str] = None
     bank: Optional[BankIn] = None
+
+    @field_validator("gender")
+    @classmethod
+    def _validate_gender(cls, value: str | None) -> str | None:
+        return _normalize_gender(value)
 
 
 class ConsentSign(BaseModel):

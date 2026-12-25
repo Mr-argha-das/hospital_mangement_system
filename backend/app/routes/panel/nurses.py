@@ -134,13 +134,19 @@ def nurse_create(
     phone: str = Form(default=""),
     password: str = Form(default=""),
     care_role: str = Form(default="NURSING"),
+    father_name: str = Form(default=""),
+    gender: str = Form(default=""),
+    permanent_address: str = Form(default=""),
+    alternative_address: str = Form(default=""),
     user: User = Depends(module_guard),
 ):
     from app.models.nurse import CARE_ROLES
 
     svc.create_staff(
         user, request,
-        {"name": name, "phone": phone, "password": password, "care_role": care_role},
+        {"name": name, "phone": phone, "password": password, "care_role": care_role,
+         "father_name": father_name, "gender": gender,
+         "permanent_address": permanent_address, "alternative_address": alternative_address},
         module="nurses", allowed_care_roles=CARE_ROLES,
         default_care_role="NURSING",
     )
@@ -154,11 +160,17 @@ def caretaker_create(
     phone: str = Form(default=""),
     password: str = Form(default=""),
     care_role: str = Form(default="CARETAKER"),
+    father_name: str = Form(default=""),
+    gender: str = Form(default=""),
+    permanent_address: str = Form(default=""),
+    alternative_address: str = Form(default=""),
     user: User = Depends(module_guard),
 ):
     svc.create_staff(
         user, request,
-        {"name": name, "phone": phone, "password": password, "care_role": care_role},
+        {"name": name, "phone": phone, "password": password, "care_role": care_role,
+         "father_name": father_name, "gender": gender,
+         "permanent_address": permanent_address, "alternative_address": alternative_address},
         module="caretaker", allowed_care_roles=["CARETAKER", "BABY_CARETAKER"],
         default_care_role="CARETAKER",
     )

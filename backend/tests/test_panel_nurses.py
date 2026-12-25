@@ -128,13 +128,20 @@ def test_nurse_profile_edit_updates_role_and_audit(client):
     assert page.status_code == 200 and "Profile details" in page.text
     response = client.post(
         f"/admin/nurses/{user.id}/update",
-        data={"_csrf": csrf, "name": "Nurse After", "phone": "9812345002", "care_role": "CARETAKER"},
+        data={"_csrf": csrf, "name": "Nurse After", "phone": "9812345002",
+              "care_role": "CARETAKER", "father_name": "Ramesh Sharma",
+              "gender": "FEMALE", "permanent_address": "Permanent address",
+              "alternative_address": "Current address"},
         follow_redirects=False,
     )
     assert response.status_code == 302, response.text
     user.reload(); profile.reload()
     assert user.name == "Nurse After" and user.phone == "9812345002"
+    assert user.father_name == "Ramesh Sharma"
     assert profile.nurse_type == "CARETAKER"
+    assert profile.gender == "FEMALE"
+    assert profile.permanent_address == "Permanent address"
+    assert profile.alternative_address == "Current address"
     assert AdminAuditLog.objects(action="update", module="nurses", target_id=str(user.id)).count() == 1
 
 
@@ -388,7 +395,10 @@ def test_create_nurse_from_panel(client):
     r = client.post(
         "/admin/nurses/create",
         data={"_csrf": csrf, "name": "Panel Nurse", "phone": "9812345001",
-              "password": "Nurse@1234", "care_role": "NURSING"},
+              "password": "Nurse@1234", "care_role": "NURSING",
+              "father_name": "Mohan Kumar", "gender": "MALE",
+              "permanent_address": "Permanent address",
+              "alternative_address": "Alternative address"},
         follow_redirects=False,
     )
     assert r.status_code == 302, r.text
@@ -398,6 +408,10 @@ def test_create_nurse_from_panel(client):
     assert p is not None
     assert p.verification_status == "APPROVED"      # admin-created = trusted
     assert p.nurse_type == "NURSING"
+    assert u.father_name == "Mohan Kumar"
+    assert p.gender == "MALE"
+    assert p.permanent_address == "Permanent address"
+    assert p.alternative_address == "Alternative address"
     audit = AdminAuditLog.objects(action="create", module="nurses").first()
     assert audit is not None and str(u.id) in (audit.target_id or "")
     page = client.get("/admin/nurses", params={"q": "9812345001"})

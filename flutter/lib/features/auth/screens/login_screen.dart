@@ -144,6 +144,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: _busy ? null : _sendOtp,
                     child: const Text('Continue with OTP'),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context)
+                            .pushNamed(AppRoutes.nurseSignup),
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Nurse self-registration'),
+                  ),
                   const SizedBox(height: 16),
                   Center(
                     child: Wrap(

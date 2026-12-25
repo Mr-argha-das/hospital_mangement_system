@@ -1,5 +1,5 @@
-/// Drawn signature pad — screen par sign → PNG data-URI.
-/// Spec: the nurse does NOT upload an IMAGE; it is drawn and saved here.
+/// Finger/stylus signature pad for the nurse consent form.
+/// Drawn strokes are captured from a RepaintBoundary as a PNG data URI.
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -20,45 +20,50 @@ class SignaturePad extends StatefulWidget {
 
 class SignaturePadState extends State<SignaturePad> {
   final _strokes = <List<Offset>>[];
-  final _key = GlobalKey();
-  Offset? _current;
+  final _boundaryKey = GlobalKey();
 
   bool get isEmpty => _strokes.isEmpty;
 
   void clear() {
-    setState(() {
-      _strokes.clear();
-      _current = null;
-    });
+    setState(_strokes.clear);
     widget.onChanged(null);
   }
 
-  /// Strokes -> PNG data-URI (transparent background, ≤2MB easily).
+  /// Capture the complete visible drawing, including the white signing sheet.
   Future<String?> toDataUri() async {
     if (_strokes.isEmpty) return null;
-    final boundary =
-        _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return null;
-    final ui.Image image = await boundary.toImage(pixelRatio: 3);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return null;
-    return 'data:image/png;base64,${base64Encode(byteData.buffer.asUint8List())}';
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary = _boundaryKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return null;
+
+    final image = await boundary.toImage(pixelRatio: 3);
+    try {
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return null;
+      final bytes = byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
+      );
+      return 'data:image/png;base64,${base64Encode(bytes)}';
+    } finally {
+      image.dispose();
+    }
   }
 
-  void _onStart(Offset p) => setState(() {
-        _current = p;
-        _strokes.add([p]);
-      });
-
-  void _onMove(Offset p) => setState(() => _current = p);
-
-  void _onEnd() {
-    _current = null;
-    _emit();
+  void _onStart(Offset point) {
+    setState(() => _strokes.add([point]));
   }
 
-  Future<void> _emit() async {
-    widget.onChanged(await toDataUri());
+  void _onMove(Offset point) {
+    if (_strokes.isEmpty) return;
+    setState(() => _strokes.last.add(point));
+  }
+
+  Future<void> _onEnd() async {
+    if (!mounted) return;
+    setState(() {}); // Schedule a final paint before snapshotting the strokes.
+    final signature = await toDataUri();
+    if (mounted) widget.onChanged(signature);
   }
 
   @override
@@ -66,27 +71,33 @@ class SignaturePadState extends State<SignaturePad> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          key: _key,
-          height: 180,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.cardBorder, width: 1.5),
-          ),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanStart: (d) => _onStart(d.localPosition),
-            onPanUpdate: (d) => _onMove(d.localPosition),
-            onPanEnd: (_) => _onEnd(),
-            child: CustomPaint(painter: _SigPainter(_strokes, _current)),
+        RepaintBoundary(
+          key: _boundaryKey,
+          child: Container(
+            height: 180,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.cardBorder, width: 1.5),
+            ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (details) => _onStart(details.localPosition),
+              onPanUpdate: (details) => _onMove(details.localPosition),
+              onPanEnd: (_) {
+                _onEnd();
+              },
+              child: CustomPaint(painter: _SignaturePainter(_strokes)),
+            ),
           ),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            const Text('Sign above with your finger',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+            const Text(
+              'Sign above with your finger or stylus',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
             const Spacer(),
             TextButton.icon(
               onPressed: clear,
@@ -100,11 +111,10 @@ class SignaturePadState extends State<SignaturePad> {
   }
 }
 
-class _SigPainter extends CustomPainter {
-  _SigPainter(this.strokes, this.current);
+class _SignaturePainter extends CustomPainter {
+  const _SignaturePainter(this.strokes);
 
   final List<List<Offset>> strokes;
-  final Offset? current;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -112,26 +122,30 @@ class _SigPainter extends CustomPainter {
       ..color = AppColors.textPrimary
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
+
     for (final stroke in strokes) {
+      if (stroke.isEmpty) continue;
       if (stroke.length == 1) {
-        canvas.drawCircle(stroke.first, 1.5, paint..style = PaintingStyle.fill);
-      } else {
-        final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
-        for (final p in stroke.skip(1)) {
-          path.lineTo(p.dx, p.dy);
-        }
-        canvas.drawPath(path, paint);
+        canvas.drawCircle(
+          stroke.first,
+          1.5,
+          Paint()
+            ..color = AppColors.textPrimary
+            ..style = PaintingStyle.fill,
+        );
+        continue;
       }
-    }
-    if (current != null && strokes.isNotEmpty && strokes.last.isNotEmpty) {
-      final last = strokes.last;
-      final path = Path()..moveTo(last.last.dx, last.last.dy);
-      path.lineTo(current!.dx, current!.dy);
+
+      final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
+      for (final point in stroke.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
       canvas.drawPath(path, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_SigPainter old) => true;
+  bool shouldRepaint(_SignaturePainter oldDelegate) => true;
 }

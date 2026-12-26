@@ -59,6 +59,14 @@ def test_self_signup_creates_user_and_profile(client):
     assert user.father_name == "Ramesh Sharma"
     assert user.password_hash and "Nurse@1234" not in user.password_hash  # hashed
 
+    # The password supplied during registration must work immediately in the app.
+    login = client.post(
+        "/auth/login-password",
+        json={"phone": "6000011111", "password": "Nurse@1234"},
+    )
+    assert login.status_code == 200, login.text
+    assert login.json()["user"]["role"] == Role.NURSE
+
     profile = NurseProfile.objects(user=user).first()
     assert profile is not None
     assert profile.verification_status == "PENDING"   # admin approve karega

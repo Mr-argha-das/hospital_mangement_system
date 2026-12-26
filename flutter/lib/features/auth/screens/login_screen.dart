@@ -151,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         : () => Navigator.of(context)
                             .pushNamed(AppRoutes.nurseSignup),
                     icon: const Icon(Icons.person_add_alt_1),
-                    label: const Text('Nurse self-registration'),
+                    label: const Text('Apply Job'),
                   ),
                   const SizedBox(height: 16),
                   Center(

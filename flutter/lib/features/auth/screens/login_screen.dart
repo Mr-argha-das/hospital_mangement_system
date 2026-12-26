@@ -1,5 +1,5 @@
-/// Login — phone + password (or OTP link). Wrong password = HTTP401 which
-/// ApiClient skips on the login screen (401 handler covered by tests).
+/// Login — phone + password. Wrong password = HTTP401 which
+/// ApiClient skips on the login screen so the error stays visible.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -53,26 +53,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     Navigator.of(context)
         .pushNamedAndRemoveUntil(AppRoutes.home, (r) => false);
-  }
-
-  Future<void> _sendOtp() async {
-    final phone = _phone.text.trim();
-    if (phone.length < 10) {
-      setState(() => _error = 'Enter a 10-digit phone number first');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final err = await ref.read(authProvider.notifier).sendOtp(phone);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (err != null) {
-      setState(() => _error = err);
-      return;
-    }
-    Navigator.of(context).pushNamed(AppRoutes.otp, arguments: phone);
   }
 
   @override
@@ -138,11 +118,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 strokeWidth: 2.5, color: Colors.white),
                           )
                         : const Text('Login'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: _busy ? null : _sendOtp,
-                    child: const Text('Continue with OTP'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

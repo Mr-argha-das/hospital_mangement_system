@@ -80,7 +80,10 @@ def test_self_signup_creates_user_and_profile(client):
 
 def test_self_signup_duplicate_phone_409(client, make_nurse):
     make_nurse(phone="6000011111")
-    r = client.post("/nurse/self-signup", json={"phone": "+91 60000-11111", "name": "Dup"})
+    r = client.post(
+        "/nurse/self-signup",
+        json={"phone": "+91 60000-11111", "name": "Dup", "password": "Nurse@1234"},
+    )
     assert r.status_code == 409
     assert r.json()["detail"] == "Phone already registered"
 
@@ -90,21 +93,13 @@ def test_self_signup_invalid_phone_422(client):
     assert r.status_code == 422
 
 
-def test_self_signup_without_password_can_otp_login(client, api_login):
-    """Password nahi diya -> OTP login chalna chahiye (test phone + fixed OTP)."""
+def test_self_signup_requires_password(client):
+    """Password login is the app sign-in; passwordless nurse signup is rejected."""
     r = client.post(
         "/nurse/self-signup", json={"phone": "9999999999", "name": "Nurse Otp"}
     )
-    assert r.status_code == 201
-
-    r = client.post("/auth/send-otp", json={"phone": "9999999999"})
-    assert r.status_code == 200
-    r = client.post(
-        "/auth/verify-otp", json={"phone": "9999999999", "otp": settings.TEST_OTP}
-    )
-    assert r.status_code == 200
-    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
-    assert client.get("/nurse/patients", headers=headers).status_code == 200
+    assert r.status_code == 422
+    assert User.objects(phone="9999999999").first() is None
 
 
 # ---------------------------------------------------------------- masking

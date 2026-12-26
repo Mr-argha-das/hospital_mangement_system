@@ -523,7 +523,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             controller: _password,
             obscureText: true,
             decoration: const InputDecoration(
-                labelText: 'Password * (min8 — OTP login also works)'),
+                labelText: 'Password * (at least 8 characters)'),
           ),
           const SizedBox(height: 10),
           TextField(

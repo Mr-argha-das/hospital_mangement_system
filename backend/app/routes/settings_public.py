@@ -26,4 +26,5 @@ def public_settings() -> dict:
         "about_image_path": site.about_image_path or "",
         "terms_html": site.terms_html or "",
         "privacy_html": site.privacy_html or "",
+        "nurse_consent_terms_html": site.nurse_consent_terms_html or "",
     }

@@ -160,6 +160,7 @@ class NurseConsent(LegacyImport):
     accepted_terms = BooleanField(default=False)    # accepted flag #1
     accepted_duty = BooleanField(default=False)     # accepted flag #2
     accepted_payment = BooleanField(default=False)  # accepted flag #3
+    terms_html = StringField(default="")  # exact sanitized terms shown when signed
     signature = StringField()            # signature image (base64/path)
     signed_at = DateTimeField(null=True)
     admin_verified = BooleanField(default=False)    # PHASE 5: admin approve karega

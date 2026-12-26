@@ -100,6 +100,12 @@ def save_pages(admin: User, request: Request, form: dict) -> SiteSettings:
         if getattr(site, field) != clean:
             setattr(site, field, clean)
             changed.append(kind)
+    if "nurse_consent_terms_html" in form:
+        raw = str(form.get("nurse_consent_terms_html") or "")
+        clean = sanitize_html(raw)
+        if site.nurse_consent_terms_html != clean:
+            site.nurse_consent_terms_html = clean
+            changed.append("nurse_consent_terms")
     if "about_heading" in form:
         heading = str(form.get("about_heading") or "").strip()[:160]
         if site.about_heading != heading:

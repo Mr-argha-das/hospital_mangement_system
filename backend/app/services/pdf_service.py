@@ -10,6 +10,8 @@ Consent ke do hashes hote hain (chicken-egg clear karne ke liye):
 import hashlib
 import io
 from datetime import datetime
+from html.parser import HTMLParser
+from xml.sax.saxutils import escape as xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -45,6 +47,34 @@ def _styles() -> dict:
 def format_paise(paise: int) -> str:
     """50000 -> 'Rs. 500.00' (₹ glyph standard fonts mein nahi chalta — isliye 'Rs.')"""
     return f"Rs. {int(paise) / 100:,.2f}"
+
+
+class _TermsTextExtractor(HTMLParser):
+    """Convert the allowlisted terms HTML snapshot to safe PDF paragraph text."""
+
+    _BLOCKS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "li", "blockquote"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "br":
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self._BLOCKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def _terms_as_pdf_text(markup: str) -> str:
+    parser = _TermsTextExtractor()
+    parser.feed(markup or "")
+    text = "".join(parser.parts).strip()
+    return xml_escape(text).replace("\n", "<br/>")
 
 
 def _company_block(company) -> list:
@@ -206,7 +236,8 @@ def consent_content_hash(consent) -> str:
     payload = (
         f"{consent.nurse.id}|{consent.shift_type}|{consent.duty_hours}|{consent.salary}"
         f"|{consent.payment_mode}|{consent.salary_date}|{consent.accepted_terms}"
-        f"|{consent.accepted_duty}|{consent.accepted_payment}|{consent.signed_at}"
+        f"|{consent.accepted_duty}|{consent.accepted_payment}|{consent.terms_html or ''}"
+        f"|{consent.signed_at}"
     )
     return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -221,14 +252,14 @@ def build_consent_pdf(consent, nurse_name: str, company, signature_bytes: bytes 
     story.append(Spacer(1, 3 * mm))
 
     story.append(Paragraph("Terms", s["h"]))
-    story.append(
-        Paragraph(
+    saved_terms = _terms_as_pdf_text(consent.terms_html or "")
+    if not saved_terms:
+        saved_terms = (
             "Main bataya gaya duty shift, working hours, salary aur payment mode "
             "padh kar samajh gayi/gaya hoon aur un terms ko sweekar karta/karti hoon. "
-            "Di gayi jaankari sahi hai aur meri sehmati sweekar hai.",
-            s["normal"],
+            "Di gayi jaankari sahi hai aur meri sehmati sweekar hai."
         )
-    )
+    story.append(Paragraph(saved_terms, s["normal"]))
     story.append(Spacer(1, 3 * mm))
     story.append(
         _money_rows(

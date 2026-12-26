@@ -16,6 +16,7 @@ from app.models.nurse import (
     NurseProfile,
     NurseSalary,
 )
+from app.models.settings import get_site_settings
 from app.models.user import Role, User
 
 
@@ -199,9 +200,24 @@ def test_consent_sign_and_status(client, make_nurse):
     assert body["signed"] is True
     assert body["admin_verified"] is False
 
-    # profile.digital_signature bhi bhar gaya
+    # Terms shown before signing are snapshotted into the consent record/PDF.
     user = User.objects(phone="9999999999").first()
+    consent = NurseConsent.objects(nurse=user).first()
+    assert "Nurse Consent" in consent.terms_html
     assert NurseProfile.objects(user=user).first().digital_signature == "data:image/png;base64,AAAA"
+
+
+def test_consent_sign_blocked_when_admin_has_not_published_terms(client, make_nurse):
+    make_nurse(phone="9999999999")
+    site = get_site_settings()
+    site.nurse_consent_terms_html = ""
+    site.save()
+    headers = api_login_for(client, "9999999999", "Nurse@1234")
+    response = client.post(
+        "/nurse/consent/sign", headers=headers, json=_consent_payload()
+    )
+    assert response.status_code == 409
+    assert "terms are not published" in response.json()["detail"].lower()
 
 
 def test_consent_requires_all_three_flags(client, make_nurse):

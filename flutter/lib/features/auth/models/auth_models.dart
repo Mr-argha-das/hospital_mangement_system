@@ -74,6 +74,7 @@ class PublicSettings {
     this.aboutImagePath = '',
     this.termsHtml = '',
     this.privacyHtml = '',
+    this.nurseConsentTermsHtml = '',
   });
 
   final bool requireOnboardingPayment;
@@ -89,6 +90,7 @@ class PublicSettings {
   final String aboutImagePath;
   final String termsHtml;
   final String privacyHtml;
+  final String nurseConsentTermsHtml;
 
   factory PublicSettings.fromJson(Map<String, dynamic> j) => PublicSettings(
         requireOnboardingPayment:
@@ -105,5 +107,7 @@ class PublicSettings {
         aboutImagePath: j['about_image_path']?.toString() ?? '',
         termsHtml: j['terms_html']?.toString() ?? '',
         privacyHtml: j['privacy_html']?.toString() ?? '',
+        nurseConsentTermsHtml:
+            j['nurse_consent_terms_html']?.toString() ?? '',
       );
 }

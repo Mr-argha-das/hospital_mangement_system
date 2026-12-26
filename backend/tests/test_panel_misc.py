@@ -78,6 +78,8 @@ def test_about_sanitizer_strips_script_and_onerror(client):
     r = client.post(
         "/admin/about/save",
         data={"_csrf": csrf, "about": evil, "terms": "<p>T</p>",
+              "nurse_consent_terms_html": '<h2 class="align-center">Nurse terms</h2>'
+              '<p><font size="5">Larger text</font> <strong>Important</strong></p>',
               "privacy": "<p>P</p>", "about_heading": "Meet the team",
               "about_description": "Care rooted in compassion."},
         files={"about_image": ("about.png", image_buffer.getvalue(), "image/png")},
@@ -96,6 +98,8 @@ def test_about_sanitizer_strips_script_and_onerror(client):
     assert site.about_heading == "Meet the team"
     assert site.about_description == "Care rooted in compassion."
     assert site.about_image_path.startswith("/uploads/brand/")
+    assert '<h2 class="align-center">Nurse terms</h2>' in site.nurse_consent_terms_html
+    assert '<font size="5">Larger text</font>' in site.nurse_consent_terms_html
     public = client.get("/settings/public").json()
     assert public["about_heading"] == "Meet the team"
     assert public["about_description"] == "Care rooted in compassion."
@@ -120,6 +124,14 @@ def test_html_sanitize_unit():
     assert sanitize_html(None) == "" and sanitize_html("") == ""
     # <form> = DROP_CONTENT (auto-submit form attack) — tag + content dono
     assert sanitize_html("<form>hello</form>") == ""
+    # Admin-configured terms keep the limited rich formatting, but font sizes are bounded.
+    formatted = sanitize_html(
+        '<h2 class="align-center">Title</h2>'
+        '<font size="5">Large</font><font size="9">Safe but default size</font>'
+    )
+    assert '<h2 class="align-center">Title</h2>' in formatted
+    assert '<font size="5">Large</font>' in formatted
+    assert '<font size="9"' not in formatted
     # unknown NON-dropped tag drop but text keep
     assert "hello" in sanitize_html("<blink>hello</blink>")
 
@@ -163,6 +175,7 @@ def test_logo_upload_is_exposed_in_public_settings(client):
     assert body["company_name"] == "Jaipur Care"
     assert body["logo_url"].startswith("/uploads/brand/")
     assert body["about_html"] == "" and "terms_html" in body and "privacy_html" in body
+    assert "nurse_consent_terms_html" in body
     uploaded = client.get(body["logo_url"])
     assert uploaded.status_code == 200 and uploaded.headers["content-type"] == "image/png"
 

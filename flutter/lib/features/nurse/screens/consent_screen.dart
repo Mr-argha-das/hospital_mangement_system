@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:wecare_newapp/core/network/api_client.dart';
 import 'package:wecare_newapp/core/theme/app_theme.dart';
+import 'package:wecare_newapp/features/auth/models/auth_models.dart';
+import 'package:wecare_newapp/features/auth/services/auth_service.dart';
 import 'package:wecare_newapp/features/nurse/models/nurse_models.dart';
 import 'package:wecare_newapp/features/nurse/services/nurse_service.dart';
+import 'package:wecare_newapp/features/nurse/widgets/nurse_terms_content.dart';
 import 'package:wecare_newapp/features/nurse/widgets/signature_pad.dart';
 import 'package:wecare_newapp/utils/pdf_opener.dart';
 
@@ -34,6 +37,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
 
   bool _loading = true;
   bool _busy = false;
+  bool _showConsentForm = false;
+  String _nurseTermsHtml = '';
   String? _error;
   ConsentStatus? _status;
 
@@ -58,9 +63,14 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     });
     try {
       final s = await _svc.consentStatus();
+      final publicSettings = s.signed
+          ? null
+          : await AuthService().publicSettings();
       if (!mounted) return;
       setState(() {
         _status = s;
+        _nurseTermsHtml = publicSettings?.nurseConsentTermsHtml ?? '';
+        _showConsentForm = false;
         _loading = false;
         if (s.signed) {
           _shiftType = s.shiftType ?? 'DAY';
@@ -149,6 +159,49 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     }
   }
 
+  Widget _buildTermsPage(TextTheme text) {
+    final hasTerms = _nurseTermsHtml.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nurse consent terms', style: text.titleLarge),
+                const SizedBox(height: 14),
+                if (hasTerms)
+                  NurseTermsContent(html: _nurseTermsHtml)
+                else
+                  const Text(
+                    'Nurse consent terms are not published yet. Please contact the admin before signing.',
+                    style: TextStyle(color: AppColors.danger),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: const TextStyle(color: AppColors.danger)),
+        ],
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          onPressed: hasTerms && !_busy
+              ? () => setState(() {
+                    _showConsentForm = true;
+                    _error = null;
+                  })
+              : null,
+          icon: const Icon(Icons.arrow_forward),
+          label: const Text('Continue to consent and e-signature'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -193,27 +246,23 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                           'contact the admin.',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
+                      ] else if (!_showConsentForm) ...[
+                        _buildTermsPage(text),
                       ] else ...[
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Terms', style: text.titleMedium),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'I will perform the assigned work with my own understanding and '
-                                  'responsibility. Duty hours, '
-                                  'salary and payment mode are given below. '
-                                  'This consent is only for this position.',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                              ],
-                            ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() {
+                                      _showConsentForm = false;
+                                      _error = null;
+                                    }),
+                            icon: const Icon(Icons.description_outlined),
+                            label: const Text('Review nurse consent terms'),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         Card(
                           child: Padding(
                             padding: const EdgeInsets.all(14),

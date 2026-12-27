@@ -296,3 +296,56 @@
   });
   updateEquipmentTotal();
 })();
+
+/* ---- rich nurse consent terms editor ---------------------------------- */
+(function () {
+  function richEditorFrom(target) {
+    return target && target.closest("[data-rich-editor]");
+  }
+
+  document.addEventListener("mousedown", function (event) {
+    if (event.target.closest("[data-rich-editor] .rich-toolbar button")) {
+      // Keep the text selection in the editable surface while clicking toolbar.
+      event.preventDefault();
+    }
+  });
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-rich-command], [data-rich-block], [data-rich-font-size], [data-rich-align]");
+    if (!button) return;
+    var editor = richEditorFrom(button);
+    if (!editor) return;
+    var body = editor.querySelector("[data-rich-body]");
+    if (!body) return;
+    body.focus();
+
+    var command = button.getAttribute("data-rich-command");
+    var block = button.getAttribute("data-rich-block");
+    var size = button.getAttribute("data-rich-font-size");
+    var align = button.getAttribute("data-rich-align");
+    if (command) {
+      document.execCommand(command, false, null);
+    } else if (block) {
+      document.execCommand("formatBlock", false, block);
+    } else if (size) {
+      document.execCommand("fontSize", false, size);
+    } else if (align) {
+      var selection = window.getSelection();
+      var node = selection && selection.anchorNode;
+      var element = node && (node.nodeType === 1 ? node : node.parentElement);
+      var paragraph = element && element.closest("p, div, h1, h2, h3, h4, h5, blockquote, li");
+      if (!paragraph || !body.contains(paragraph)) paragraph = body;
+      paragraph.classList.remove("align-left", "align-center", "align-right", "align-justify");
+      paragraph.classList.add("align-" + align);
+    }
+  });
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    form.querySelectorAll("[data-rich-editor]").forEach(function (editor) {
+      var body = editor.querySelector("[data-rich-body]");
+      var source = editor.querySelector("[data-rich-source]");
+      if (body && source) source.value = body.innerHTML;
+    });
+  }, true);
+})();

@@ -10,6 +10,7 @@ class NurseService {
   // ------------------------------------------------------------ signup
   Future<void> signup({
     required String phone,
+    required String password,
     required String name,
     String? fatherName,
     String? email,
@@ -17,6 +18,7 @@ class NurseService {
   }) async {
     await ApiClient.post('/nurse/self-signup', body: {
       'phone': phone,
+      'password': password,
       'name': name,
       if (fatherName != null && fatherName.isNotEmpty) 'father_name': fatherName,
       if (email != null && email.isNotEmpty) 'email': email,

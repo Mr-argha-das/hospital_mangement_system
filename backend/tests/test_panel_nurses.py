@@ -2,7 +2,7 @@
 block (tv bump), face reset, duty assign (₹→paise), doc proxy, 403 module page."""
 import re
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models.audit import AdminAuditLog
 from app.models.nurse import NurseDuty, NurseFaceTemplate, NurseProfile
 from app.models.user import Role, User
@@ -130,6 +130,7 @@ def test_nurse_profile_edit_updates_role_and_audit(client):
         f"/admin/nurses/{user.id}/update",
         data={"_csrf": csrf, "name": "Nurse After", "phone": "9812345002",
               "care_role": "CARETAKER", "father_name": "Ramesh Sharma",
+              "new_password": "ResetByAdmin@1",
               "gender": "FEMALE", "permanent_address": "Permanent address",
               "alternative_address": "Current address"},
         follow_redirects=False,
@@ -138,6 +139,13 @@ def test_nurse_profile_edit_updates_role_and_audit(client):
     user.reload(); profile.reload()
     assert user.name == "Nurse After" and user.phone == "9812345002"
     assert user.father_name == "Ramesh Sharma"
+    assert verify_password("ResetByAdmin@1", user.password_hash)
+    assert user.token_version == 1
+    password_login = client.post(
+        "/auth/login-password",
+        json={"phone": "9812345002", "password": "ResetByAdmin@1"},
+    )
+    assert password_login.status_code == 200, password_login.text
     assert profile.nurse_type == "CARETAKER"
     assert profile.gender == "FEMALE"
     assert profile.permanent_address == "Permanent address"
@@ -392,6 +400,14 @@ def test_create_nurse_from_panel(client):
     """MANDATED: admin panel se nurse add — User+NurseProfile bante hain,
     list mein dikhta hai, audit row likhi jaati hai."""
     csrf = _auth(client)
+    missing_password = client.post(
+        "/admin/nurses/create",
+        data={"_csrf": csrf, "name": "No Password", "phone": "9812345099",
+              "care_role": "NURSING"},
+        follow_redirects=False,
+    )
+    assert missing_password.status_code == 400
+
     r = client.post(
         "/admin/nurses/create",
         data={"_csrf": csrf, "name": "Panel Nurse", "phone": "9812345001",
@@ -404,6 +420,7 @@ def test_create_nurse_from_panel(client):
     assert r.status_code == 302, r.text
     u = User.objects(phone="9812345001").first()
     assert u is not None and u.role == Role.NURSE and u.is_active
+    assert verify_password("Nurse@1234", u.password_hash)
     p = NurseProfile.objects(user=u).first()
     assert p is not None
     assert p.verification_status == "APPROVED"      # admin-created = trusted
@@ -421,7 +438,7 @@ def test_create_nurse_from_panel(client):
     r2 = client.post(
         "/admin/nurses/create",
         data={"_csrf": csrf, "name": "Dup", "phone": "9812345001",
-              "care_role": "NURSING"},
+              "password": "Nurse@1234", "care_role": "NURSING"},
         follow_redirects=False,
     )
     assert r2.status_code == 409, r2.text
@@ -443,7 +460,7 @@ def test_create_caretaker_appears_in_caretaker_list(client):
     r = client.post(
         "/admin/caretaker/create",
         data={"_csrf": csrf, "name": "Care Taker", "phone": "9812345002",
-              "care_role": "CARETAKER"},
+              "password": "CareTaker@1", "care_role": "CARETAKER"},
         follow_redirects=False,
     )
     assert r.status_code == 302, r.text
@@ -452,8 +469,7 @@ def test_create_caretaker_appears_in_caretaker_list(client):
     p = NurseProfile.objects(user=u).first()
     assert p.nurse_type == "CARETAKER"
     assert p.verification_status == "APPROVED"
-    # password khali -> OTP login (password_hash None)
-    assert u.password_hash is None
+    assert verify_password("CareTaker@1", u.password_hash)
 
     page = client.get("/admin/caretaker", params={"q": "9812345002"})
     assert "9812345002" in page.text

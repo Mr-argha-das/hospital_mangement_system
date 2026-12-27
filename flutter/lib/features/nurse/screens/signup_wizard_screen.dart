@@ -320,6 +320,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       if (!_accountCreated) {
         await _svc.signup(
           phone: _phone.text.trim(),
+          password: _password.text,
           name: _name.text.trim(),
           fatherName: _fatherName.text.trim(),
           email: _email.text.trim(),
@@ -374,7 +375,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e.message;
+          _error = e.status == 409
+              ? 'This phone is already registered. Please log in, or use Forgot password to set or reset your password.'
+              : e.message;
         });
       }
     } catch (_) {
@@ -520,7 +523,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
             controller: _password,
             obscureText: true,
             decoration: const InputDecoration(
-                labelText: 'Password * (min8 — OTP login also works)'),
+                labelText: 'Password * (at least 8 characters)'),
           ),
           const SizedBox(height: 10),
           TextField(

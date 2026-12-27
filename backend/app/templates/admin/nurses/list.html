@@ -66,10 +66,11 @@
         {{ form_field("name", "Full name", required=true, placeholder="e.g. Sunita Sharma") }}
         {{ form_field("phone", "Phone number", type="tel", required=true,
                       placeholder="10-digit phone", inputmode="numeric",
-                      hint="Used to log in with an OTP.") }}
-        {{ form_field("password", "Password (optional)", type="password",
-                      placeholder="Minimum 8 characters", autocomplete="new-password",
-                      hint="Leave blank to let the staff sign in with a phone OTP.") }}
+                      hint="Used with the password to log in.") }}
+        {{ form_field("password", "Password", type="password", required=true,
+                      extra='minlength="8"', placeholder="At least 8 characters",
+                      autocomplete="new-password",
+                      hint="Give this password to the staff member securely.") }}
         {{ form_field("father_name", "Father / Husband name", placeholder="Name") }}
         {{ select("gender", "Gender", [
             {"value": "MALE", "label": "Male"},

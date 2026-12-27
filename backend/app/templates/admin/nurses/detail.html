@@ -62,6 +62,10 @@
         <div class="form-grid">
           {{ form_field("name", "Full name", value=user.name, required=true) }}
           {{ form_field("phone", "Phone number", value=user.phone, type="tel", required=true, inputmode="numeric") }}
+          {{ form_field("new_password", "Set new password (optional)", type="password",
+                        extra='minlength="8"', placeholder="At least 8 characters",
+                        autocomplete="new-password",
+                        hint="Leave blank to keep the current password.") }}
           {{ form_field("father_name", "Father / Husband name", value=user.father_name or "", placeholder="Name") }}
           {{ select("gender", "Gender", [
               {"value": "MALE", "label": "Male"},

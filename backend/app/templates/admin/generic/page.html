@@ -96,7 +96,32 @@
         {% set current = f.get('value', '') or form['values'].get(f.name, '') %}
         {% set ftype = f.type|default('text') %}
         {% set fid = 'f-' ~ f.name %}
-        {% if ftype == 'textarea' %}
+        {% if ftype == 'richtext' %}
+          <div class="field full rich-editor-field" data-rich-editor>
+            <label>{{ f.label }}</label>
+            <div class="rich-toolbar" role="toolbar" aria-label="Nurse terms formatting">
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-block="p">Normal</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-block="h2">Heading</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-block="h3">Subheading</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-command="bold"><strong>B</strong></button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-command="italic"><em>I</em></button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-command="underline"><u>U</u></button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-font-size="2">Smaller</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-font-size="3">Normal size</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-font-size="5">Larger</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-align="left">Left</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-align="center">Center</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-align="right">Right</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-command="insertUnorderedList">• List</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rich-command="insertOrderedList">1. List</button>
+            </div>
+            <div class="rich-editable" contenteditable="true" role="textbox" aria-multiline="true"
+                 data-rich-body>{{ current|safe }}</div>
+            <textarea hidden name="{{ f.name }}" data-rich-source>{{ current }}</textarea>
+            {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+            <span class="hint">Select text before applying formatting. Formatting and text are shown in the nurse app before e-signature.</span>
+          </div>
+        {% elif ftype == 'textarea' %}
           <div class="field full{% if f.name in ('about', 'terms', 'privacy') %} code-field{% endif %}">
             <label for="{{ fid }}">{{ f.label }}</label>
             <textarea id="{{ fid }}" name="{{ f.name }}" rows="{{ f.rows|default(6) }}"

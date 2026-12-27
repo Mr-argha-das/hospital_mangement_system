@@ -124,7 +124,15 @@ def sign_consent(user: User, payload: ConsentSign) -> NurseConsent:
     """Consent sign + profile.digital_signature bhi bhar dete hain
     (admin PHASE 5 mein digital_signature_verify karega).
     PHASE 4 TODO: signed consent ki PDF yahan generate hogi."""
+    from app.models.settings import get_site_settings
+
     profile = get_nurse_profile_or_404(user)
+    current_terms = get_site_settings().nurse_consent_terms_html or ""
+    if not current_terms.strip():
+        raise HTTPException(
+            status_code=409,
+            detail="Nurse consent terms are not published yet. Contact the admin.",
+        )
     consent = NurseConsent.objects(nurse=user).first()
     if consent is not None and consent.admin_verified:
         raise HTTPException(status_code=409, detail="Consent already verified by admin")
@@ -139,6 +147,7 @@ def sign_consent(user: User, payload: ConsentSign) -> NurseConsent:
     consent.accepted_terms = payload.accepted_terms
     consent.accepted_duty = payload.accepted_duty
     consent.accepted_payment = payload.accepted_payment
+    consent.terms_html = current_terms
     consent.signature = payload.signature
     consent.signed_at = utcnow()
     consent.save()

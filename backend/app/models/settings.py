@@ -28,6 +28,13 @@ class SiteSettings(LegacyImport):
     about_image_path = StringField(default="")
     terms_html = StringField(default="")
     privacy_html = StringField(default="")
+    nurse_consent_terms_html = StringField(
+        default=(
+            "<h2>Nurse Consent</h2>"
+            "<p>I will perform the assigned work responsibly. I have read and "
+            "understood the duty hours, salary and payment terms shown in the app.</p>"
+        )
+    )
     updated_at = DateTimeField(default=utcnow)
 
     meta = {"collection": "site_settings"}

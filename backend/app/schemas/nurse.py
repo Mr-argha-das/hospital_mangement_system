@@ -33,7 +33,7 @@ class NurseSelfSignup(BaseModel):
     name: Optional[str] = None
     father_name: Optional[str] = None
     email: Optional[str] = None
-    password: Optional[str] = Field(default=None, min_length=8)  # nahi diya to OTP login
+    password: str = Field(min_length=8)
     nurse_type: Optional[str] = None
     gender: Optional[str] = Field(default=None, max_length=20)
     permanent_address: Optional[str] = Field(default=None, max_length=500)

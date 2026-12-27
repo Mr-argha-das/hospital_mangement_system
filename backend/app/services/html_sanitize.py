@@ -14,7 +14,7 @@ ALLOWED_TAGS = {
     "p", "br", "b", "strong", "i", "em", "u", "s", "strike",
     "ul", "ol", "li",
     "h1", "h2", "h3", "h4", "h5",
-    "a", "span", "div", "blockquote", "hr", "sub", "sup",
+    "a", "span", "div", "blockquote", "hr", "sub", "sup", "small", "font",
 }
 # Inka tag+content dono jate hain (content bhi attacker ka script hai)
 DROP_CONTENT_TAGS = {"script", "style", "noscript", "template", "iframe",
@@ -22,6 +22,7 @@ DROP_CONTENT_TAGS = {"script", "style", "noscript", "template", "iframe",
 VOID_TAGS = {"br", "hr"}
 ALLOWED_ATTRS = {
     "a": {"href", "title"},
+    "font": {"size"},
     "*": {"class"},           # sirf apni CSS classes — existing rules select hoti hain
 }
 SAFE_HREF_PREFIXES = ("http://", "https://", "mailto:")
@@ -47,6 +48,10 @@ class _Sanitizer(HTMLParser):
                 low = value.strip().lower()
                 if not low.startswith(SAFE_HREF_PREFIXES):
                     continue
+            if name == "size" and (
+                tag != "font" or value not in {"1", "2", "3", "4", "5", "6", "7"}
+            ):
+                continue
             parts.append(f'{name}="{escape(value, quote=True)}"')
         return (" " + " ".join(parts)) if parts else ""
 

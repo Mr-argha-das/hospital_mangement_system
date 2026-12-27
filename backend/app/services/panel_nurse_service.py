@@ -127,7 +127,7 @@ def create_staff(
     default_care_role: str,
 ) -> dict:
     """Admin se naya staff: User(role=NURSE) + NurseProfile (self_signup jaisa).
-    Dup phone -> 409. Password optional (empty -> OTP login).
+    Dup phone -> 409. Password required for password-based sign-in.
     Care role existing NurseProfile.nurse_type field par store hota hai
     (koi naya DB field nahi). Admin-created -> verification APPROVED
     (self-signup approval queue ke liye nahi)."""
@@ -145,9 +145,11 @@ def create_staff(
         raise HTTPException(status_code=400, detail="Name is required")
     if len(phone) != 10 or not phone.isdigit():
         raise HTTPException(status_code=400, detail="Phone must be 10 digits")
-    if password and len(password) < 8:
-        raise HTTPException(status_code=400,
-                            detail="Password must be at least 8 characters")
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password is required and must be at least 8 characters",
+        )
     if care_role not in allowed_care_roles:
         raise HTTPException(status_code=400, detail="Invalid care role")
     if gender and gender not in {"MALE", "FEMALE", "OTHER"}:
@@ -160,7 +162,7 @@ def create_staff(
         phone=phone,
         name=name,
         father_name=str(form.get("father_name") or "").strip()[:200] or None,
-        password_hash=hash_password(password) if password else None,
+        password_hash=hash_password(password),
         is_active=True,
     )
     try:
@@ -189,17 +191,23 @@ def create_staff(
 def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dict) -> dict:
     from mongoengine import NotUniqueError
 
-    from app.core.security import normalize_phone
+    from app.core.security import hash_password, normalize_phone
     from app.models.nurse import CARE_ROLES
 
     user, profile = get_nurse_or_404(nurse_id)
     name = str(form.get("name") or "").strip()
     phone = normalize_phone(str(form.get("phone") or ""))
+    new_password = str(form.get("new_password") or "")
     care_role = str(form.get("care_role") or profile.nurse_type or "NURSING").upper()
     if not name:
         raise HTTPException(status_code=400, detail="Name is required")
     if len(phone) != 10 or not phone.isdigit():
         raise HTTPException(status_code=400, detail="Phone must be 10 digits")
+    if new_password and len(new_password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="New password must be at least 8 characters",
+        )
     if care_role not in CARE_ROLES:
         raise HTTPException(status_code=400, detail="Invalid care role")
     gender = str(form.get("gender") or "").strip().upper() if "gender" in form else None
@@ -213,6 +221,9 @@ def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dic
     user.phone = phone
     if "father_name" in form:
         user.father_name = str(form.get("father_name") or "").strip()[:200] or None
+    if new_password:
+        user.password_hash = hash_password(new_password)
+        user.bump_token_version()
     try:
         user.save()
     except NotUniqueError:
@@ -228,7 +239,11 @@ def update_nurse_profile(admin: User, request: Request, nurse_id: str, form: dic
     profile.save()
     log_audit(
         request, admin, action="update", module="nurses",
-        target_id=str(user.id), summary=f"Nurse {old_phone} updated",
+        target_id=str(user.id),
+        summary=(
+            f"Nurse {old_phone} updated"
+            + ("; password reset by admin" if new_password else "")
+        ),
     )
     return {"detail": "Nurse profile updated"}
 

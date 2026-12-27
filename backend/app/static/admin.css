@@ -371,3 +371,27 @@ details form, details .filter-bar { padding: 0 1.1rem 1.1rem; margin: 0; border:
 .patient-documents h3 { margin: 0 0 .5rem; font-size: .95rem; }
 .patient-documents ul { margin: 0; padding-left: 1.2rem; }
 .patient-documents li { margin: .35rem 0; }
+
+/* Rich nurse-consent terms editor */
+.rich-editor-field { gap: .45rem; }
+.rich-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+  padding: .65rem; border: 1px solid var(--border); border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--surface-2);
+}
+.rich-toolbar .btn { min-height: 2rem; padding: .3rem .55rem; }
+.rich-editable {
+  min-height: 240px; padding: 1rem; overflow-y: auto; background: #fff;
+  color: #1c2938; border: 1px solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md);
+  line-height: 1.6; outline: none;
+}
+.rich-editable:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+.rich-editable h2 { font-size: 1.4rem; }
+.rich-editable h3 { font-size: 1.2rem; }
+.rich-editable font[size="2"] { font-size: .82rem; }
+.rich-editable font[size="3"] { font-size: 1rem; }
+.rich-editable font[size="5"] { font-size: 1.35rem; }
+.rich-editable .align-left { text-align: left; }
+.rich-editable .align-center { text-align: center; }
+.rich-editable .align-right { text-align: right; }
+.rich-editable .align-justify { text-align: justify; }

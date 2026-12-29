@@ -287,11 +287,11 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
             const SizedBox(height: 12),
             if (_poseIndex == 0 && _captured.isEmpty)
               FilledButton.icon(
-                onPressed: _busy ? null : _restart,
+                onPressed: _busy ? null : _capturePose,
                 icon: const Icon(Icons.face_retouching_natural),
                 label: Text(enrolled
-                    ? 'Re-enroll (6 new photos)'
-                    : 'Start enrollment —6 photos'),
+                    ? 'Re-enroll — take first photo'
+                    : 'Start enrollment — take first photo'),
               )
             else ...[
               // capture flow

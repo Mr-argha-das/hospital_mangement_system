@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     SMS_SENDER_ID: str = ""
 
     # --- Face attendance (Phase 3) ---
-    # mock = deterministic, zero-ML (dev/tests); opencv = primary engine (Haar cascade,
-    # offline); api = external service (FACE_API_URL zaruri). Prod mein opencv karein.
+    # mock = deterministic, zero-ML (tests only); opencv = offline Haar cascade
+    # (best-effort local detection, not production-grade); api = external service.
     FACE_ENGINE: Literal["opencv", "api", "mock"] = "opencv"
     # Match threshold — abhi default, real data se tune hoga (docs/face-attendance.md)
     FACE_MATCH_THRESHOLD: float = 0.85

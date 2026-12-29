@@ -21,9 +21,9 @@ jaisa metadata nikal jata hai (privacy rule).
 
 | Value | Kya hai | Kab use karein |
 |---|---|---|
-| `mock` (default) | sha256-derived deterministic embedding, zero ML | tests, local dev |
-| `opencv` | Haar cascade face detect (4.x mein package ke saath bundled, offline) + crop → L2-normalised pixel vector | **production default recommended** |
-| `api` | external service (`FACE_API_URL`, `FACE_API_KEY`) | agar cloud biometric chahiye |
+| `mock` | sha256-derived deterministic embedding, zero ML; no face detection | tests only |
+| `opencv` (repository default) | offline Haar cascade + EXIF-normalized crop → L2-normalised pixel vector; overlapping and tiny secondary detections are filtered | local/dev best effort only; Haar + pixel vectors are not production-grade biometrics |
+| `api` | external service (`FACE_API_URL`, `FACE_API_KEY`) | production integration only after the provider's face detection, matching, and liveness are reviewed |
 
 `FaceMatcher` ek Protocol hai — engine badalne par sirf factory change hoti hai,
 punch rules untouched.

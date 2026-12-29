@@ -59,6 +59,40 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     return dot / (na * nb)
 
 
+def _credible_face_boxes(faces) -> list[tuple[int, int, int, int]]:
+    """Collapse overlapping Haar hits and discard tiny secondary artifacts.
+
+    Haar cascades can return overlapping boxes for one tilted face, plus small
+    background false positives. Keep a second, spatially distinct detection as
+    a real additional face only when it is at least 40% of the largest face's
+    area. Comparable-size separate faces still fail closed.
+    """
+    boxes = sorted(
+        ((int(x), int(y), int(w), int(h)) for x, y, w, h in faces if w > 0 and h > 0),
+        key=lambda box: box[2] * box[3],
+        reverse=True,
+    )
+    distinct: list[tuple[int, int, int, int]] = []
+    for box in boxes:
+        x, y, w, h = box
+        area = w * h
+        overlaps_existing = False
+        for ox, oy, ow, oh in distinct:
+            intersection = max(0, min(x + w, ox + ow) - max(x, ox)) * max(
+                0, min(y + h, oy + oh) - max(y, oy)
+            )
+            if intersection / min(area, ow * oh) >= 0.5:
+                overlaps_existing = True
+                break
+        if not overlaps_existing:
+            distinct.append(box)
+
+    if len(distinct) < 2:
+        return distinct
+    largest_area = distinct[0][2] * distinct[0][3]
+    return [box for box in distinct if box[2] * box[3] >= largest_area * 0.4]
+
+
 # ---------------------------------------------------------------- mock engine
 class MockFaceMatcher:
     """Deterministic, zero-ML. embed = sha256 se banaya fixed-dim vector.
@@ -118,7 +152,7 @@ class OpenCvFaceMatcher:
         faces = self._detector.detectMultiScale(
             gray, scaleFactor=1.1, minNeighbors=8, minSize=(64, 64)
         )
-        return img, faces
+        return img, _credible_face_boxes(faces)
 
     def embed(self, image_bytes: bytes) -> list[float]:
         img, faces = self._detect(image_bytes)
@@ -244,13 +278,17 @@ def decode_image(data: str) -> bytes:
         raise ImageDecodeError("File image nahi hai (jpeg/png/gif/bmp/webp hi chalega)")
 
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
 
         with Image.open(io.BytesIO(raw)) as img:
             img.load()  # corrupt file yahin pakadti hai
+            # Camera photos often rely on EXIF orientation. Apply it before
+            # stripping metadata, otherwise portrait/tilted shots reach the
+            # face detector sideways and create spurious detections.
+            oriented = ImageOps.exif_transpose(img)
             buf = io.BytesIO()
-            img.save(buf, format="PNG")  # re-encode = EXIF/metadata strip
-            return buf.getvalue()
+            oriented.convert("RGB").save(buf, format="PNG")
+            return buf.getvalue()  # re-encode = EXIF/metadata strip
     except ImageDecodeError:
         raise
     except Exception as exc:

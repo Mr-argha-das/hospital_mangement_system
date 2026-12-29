@@ -311,6 +311,15 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
                             _poseIndex > 5 ? 5 : _poseIndex].hint,
                         textAlign: TextAlign.center,
                       ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Keep only your face in the frame; use a plain background and good lighting.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       // progress dots
                       Row(

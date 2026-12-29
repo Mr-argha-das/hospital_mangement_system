@@ -112,8 +112,11 @@ class OpenCvFaceMatcher:
         if img is None:
             raise ImageDecodeError("Image decode nahi hui")
         gray = self._cv2.cvtColor(img, self._cv2.COLOR_BGR2GRAY)
+        # A stronger grouping threshold and minimum face size reduce small Haar
+        # cascade false positives in backgrounds while keeping a close selfie
+        # face detectable. Do not silently pick one result when several remain.
         faces = self._detector.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40)
+            gray, scaleFactor=1.1, minNeighbors=8, minSize=(64, 64)
         )
         return img, faces
 

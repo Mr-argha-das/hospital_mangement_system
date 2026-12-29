@@ -100,7 +100,11 @@ def enroll(user: User, images: list[str]) -> dict:
         except MultipleFacesError:
             raise HTTPException(
                 status_code=422,
-                detail=f"Image {idx + 1}: each photo must contain exactly one face",
+                detail=(
+                    f"Image {idx + 1}: multiple faces detected. Keep only one face "
+                    "visible, centered, and well lit; if only one face is present, "
+                    "move closer and retake this photo."
+                ),
             )
         except NoFaceError:
             raise HTTPException(status_code=422, detail=f"Image {idx + 1}: no face found")

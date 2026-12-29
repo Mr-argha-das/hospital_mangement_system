@@ -111,16 +111,19 @@ def enroll(user: User, images: list[str]) -> dict:
         except FaceEngineError as exc:
             raise HTTPException(status_code=503, detail=f"Face engine error: {exc}")
 
-    # consistency: har pair ka similarity threshold se kam nahi (alag insaan reject)
-    for i in range(len(embeddings)):
-        for j in range(i + 1, len(embeddings)):
-            sim = matcher.similarity(embeddings[i], embeddings[j])
-            if sim < threshold:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Enrollment images look like different people — "
-                    f"poses {i + 1} and {j + 1} do not match",
-                )
+    # Only compare cross-pose identity when the engine provides real identity
+    # embeddings. Haar pixel vectors change with pose/lighting and incorrectly
+    # label the same person's different poses as different people.
+    if getattr(matcher, "supports_enrollment_consistency", True):
+        for i in range(len(embeddings)):
+            for j in range(i + 1, len(embeddings)):
+                sim = matcher.similarity(embeddings[i], embeddings[j])
+                if sim < threshold:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Enrollment images look like different people — "
+                        f"poses {i + 1} and {j + 1} do not match",
+                    )
 
     template = NurseFaceTemplate.objects(nurse=user).first()
     if template is None:

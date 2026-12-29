@@ -95,14 +95,60 @@ def test_enroll_6_success_and_status(client, make_nurse, face_image):
     ).text)
 
 
-def test_enroll_rejects_different_person(client, make_nurse, face_image):
+def test_identity_embedding_engine_rejects_different_people(
+    client, make_nurse, face_image, monkeypatch
+):
+    from app.services import face_service
+
     make_nurse(phone="9999999999")
     headers = api_login_for(client, "9999999999", "Nurse@1234")
-    # 5 ek hi + 1 doosra insaan (alag color = alag mock embedding)
+
+    class IdentityMatcher:
+        supports_enrollment_consistency = True
+
+        def embed(self, image_bytes):
+            # Test-only identity stand-in: exact image bytes are the same identity.
+            return [float(sum(image_bytes)), 1.0]
+
+        def similarity(self, a, b):
+            return 1.0 if a == b else 0.0
+
+        def liveness_ok(self, image_bytes):
+            return True
+
+    monkeypatch.setattr(face_service, "get_face_matcher", lambda: IdentityMatcher())
     images = [face_image((200, 30, 30))] * 5 + [face_image((30, 30, 200))]
     r = client.post("/nurse/face/enroll", headers=headers, json={"images": images})
     assert r.status_code == 422
     assert "different people" in r.json()["detail"]
+
+
+def test_enroll_accepts_pose_variant_vectors_from_pixel_engine(
+    client, make_nurse, face_image, monkeypatch
+):
+    from app.services import face_service
+
+    make_nurse(phone="9999999999")
+    headers = api_login_for(client, "9999999999", "Nurse@1234")
+
+    class PoseSensitiveMatcher:
+        supports_enrollment_consistency = False
+
+        def embed(self, image_bytes):
+            return [float(sum(image_bytes) % 251), 1.0]
+
+        def similarity(self, a, b):
+            return 0.0  # different poses look different to a pixel descriptor
+
+        def liveness_ok(self, image_bytes):
+            return True
+
+    monkeypatch.setattr(face_service, "get_face_matcher", lambda: PoseSensitiveMatcher())
+    images = [face_image((20 + i * 25, 60, 120)) for i in range(6)]
+
+    r = client.post("/nurse/face/enroll", headers=headers, json={"images": images})
+    assert r.status_code == 200, r.text
+    assert r.json()["poses"] == 6
 
 
 def test_enroll_invalid_image_422(client, make_nurse):

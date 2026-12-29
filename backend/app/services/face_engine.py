@@ -101,6 +101,8 @@ class MockFaceMatcher:
     Face detection NAHI karta (dev/test only).
     """
 
+    # Hash vectors are not pose-invariant identity embeddings.
+    supports_enrollment_consistency = False
     _DIM = 128
 
     def embed(self, image_bytes: bytes) -> list[float]:
@@ -119,10 +121,13 @@ class MockFaceMatcher:
 
 # ---------------------------------------------------------------- opencv engine
 class OpenCvFaceMatcher:
-    """Primary engine: Haar cascade face detect + cropped pixel-vector embed.
+    """Haar face detection plus a pose-sensitive pixel descriptor.
 
-    cv2 lazy import — mock tests ko opencv ki zarurat nahi.
+    The pixel vector is not a genuine identity embedding, so it must not be
+    used to reject different enrollment poses as if they were different people.
     """
+
+    supports_enrollment_consistency = False
 
     def __init__(self):
         try:
@@ -185,6 +190,8 @@ class OpenCvFaceMatcher:
 class ApiFaceMatcher:
     """External face API (FACE_ENGINE=api). POST {"image": base64} ->
     {"embedding": [floats]}. Stdlib urllib — koi naya dependency nahi."""
+
+    supports_enrollment_consistency = True
 
     def _call(self, image_bytes: bytes) -> list[float]:
         if not settings.FACE_API_URL:

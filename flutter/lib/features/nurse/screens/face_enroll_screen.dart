@@ -73,14 +73,23 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
 
   Future<void> _capturePose() async {
     setState(() => _busy = true);
-    final f = await _svc.capturePose();
-    setState(() => _busy = false);
-    if (f == null) return;
-    setState(() {
-      _captured.add(f);
-      _poseIndex++;
-    });
-    if (_poseIndex >= 6) await _submit();
+    try {
+      final f = await _svc.capturePose();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (f == null) return;
+      setState(() {
+        _captured.add(f);
+        _poseIndex++;
+      });
+      if (_poseIndex >= 6) await _submit();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the camera. Check camera permission and try again.')),
+      );
+    }
   }
 
   Future<void> _submit() async {
@@ -106,6 +115,15 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
           _poseIndex = 0;
           _captured.clear();
           _error = e.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _poseIndex = 0;
+          _captured.clear();
+          _error = 'Enrollment failed. Please try again.';
         });
       }
     }
@@ -150,7 +168,17 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
           acc = pos.accuracy;
         }
       } catch (_) {
-        // location optional — face punch works without it
+        // The API requires a precise location; do not send a request that must fail.
+      }
+      if (lat == null || lng == null || acc == null) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Location is required for attendance. Enable location services and grant permission, then try again.'),
+          ),
+        );
+        return;
       }
       final res = await _svc.punch(
         action: action,
@@ -165,7 +193,7 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
       final time = res['time']?.toString() ?? '';
       final score = res['face_score'];
       final dist = res['distance_m'];
-      showDialog<void>(
+      await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(action == 'in'
@@ -189,6 +217,7 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
           ],
         ),
       );
+      if (mounted) await _load();
     } on ApiError catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -241,6 +270,20 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
                     : 'Enroll with6 photos (for face punch-in)'),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (_poseIndex == 0 && _captured.isEmpty)
               FilledButton.icon(
@@ -384,6 +427,17 @@ class _FaceEnrollScreenState extends State<FaceEnrollScreen> {
                 ),
               ],
             ),
+            if (_history != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Present: ${_history!.summary['days_present'] ?? 0} · '
+                  'Completed: ${_history!.summary['days_completed'] ?? 0} · '
+                  'Failed attempts: ${_history!.summary['failed_attempts'] ?? 0}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
             if (_history != null && _history!.records.isNotEmpty)
               Card(
                 child: Column(

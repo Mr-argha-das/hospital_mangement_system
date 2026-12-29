@@ -51,7 +51,11 @@ class FaceEnrollService {
     for (final f in images) {
       uris.add(await fileToDataUriLocal(f));
     }
-    return ApiClient.post('/nurse/face/enroll', body: {'images': uris});
+    return ApiClient.post(
+      '/nurse/face/enroll',
+      body: {'images': uris},
+      timeout: const Duration(seconds: 60),
+    );
   }
 
   /// Face punch — action strictly 'in'|'out'. Response:

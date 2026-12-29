@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # --- Face attendance (Phase 3) ---
     # mock = deterministic, zero-ML (dev/tests); opencv = primary engine (Haar cascade,
     # offline); api = external service (FACE_API_URL zaruri). Prod mein opencv karein.
-    FACE_ENGINE: Literal["opencv", "api", "mock"] = "mock"
+    FACE_ENGINE: Literal["opencv", "api", "mock"] = "opencv"
     # Match threshold — abhi default, real data se tune hoga (docs/face-attendance.md)
     FACE_MATCH_THRESHOLD: float = 0.85
     # Max image size (bytes) — default 2 MB
